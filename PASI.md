@@ -1,198 +1,169 @@
 # Pașii
 
-Regulile și traseul sunt în `README.md`. Aici: start, lecția 1, G1 și închiderea F1 din `slot-mate`. Le faci în ordine: G1 după lecția 1, F1 după G1.
+Regulile și traseul sunt în `README.md`. Aici: start, lecția 1 și runda 5 din PR #1 închisă cu Claude: întâi permisiunile, apoi restul. Le faci în ordinea asta. F1 și F2 rămân pe aceeași ramură, `feat/implement-feature-1`; PR #1 se îmbină o singură dată, la final, după ce profesorul confirmă în PR.
 
 - **Pas:** Prompt · Gata când · PR.
-- **Unealtă:** Extrasă din (un exemplu din `agentic-online-shop`) · Aplicată în · Prompt · Proba piesei · Gata când · PR.
 
-Promptul e ținta: îl spui cu cuvintele tale. Comenzile: Git Bash. V2, V3 (ce a chemat Claude, cine a lucrat) și V4 (hook-ul pe stdin) sunt cele din `LECTIA-1-JOACA.pdf`, „Înainte de exerciții”.
+Promptul e ținta: îl spui cu cuvintele tale. Comenzile: Git Bash. V1–V4 (ce skill-uri vede Claude, ce a chemat, cine a lucrat, hook-ul pe stdin) sunt cele din `LECTIA-1-JOACA.pdf`, „Bucla, la fiecare exercițiu”. Pregătirea Postman (P1–P10) și utilizatorii (tabelul U) sunt cei din `slot-mate-docs/PLAN.pdf`, „Pregătirea în Postman”.
 
 ## Cum citești „Gata când”
 
-Fiecare „Gata când” e un tabel numerotat: **Unde** (folderul în care ești, sau sesiunea `claude`), **Comandă** (o copiezi exact, în Git Bash), **Trebuie să vezi** (exact: un cod HTTP, o valoare, un număr), **☐** (bifezi).
+Fiecare „Gata când” e un tabel numerotat: **Unde** (folderul în care ești, sesiunea `claude` sau Postman), **Comandă** (o copiezi exact, în Git Bash), **Trebuie să vezi** (exact: un cod HTTP, o valoare, un număr), **☐** (bifezi).
 
 - **Gata = TOATE rândurile trec, în ordine.** Un singur rând picat = pasul NU e gata, chiar dacă restul merge. Repari și reiei de la rândul picat.
-- **Output-ul fiecărui rând îl lipești în PR**, cu numărul rândului, și bifezi ☐ → ☑.
+- **Output-ul fiecărui rând îl lipești** (în issue sau în PR, cum scrie la pas), cu numărul rândului, și bifezi ☐ → ☑.
 - Comenzile le copiezi din pagina de pe GitHub; în fișierul brut, `\|` din tabel înseamnă `|`.
 - Pe un rând „în `claude`”, Comanda e ce îi scrii lui Claude, iar „Trebuie să vezi” e ce apare în sesiune.
+- Pe un rând „Postman”, Comanda e cererea: metoda, URL-ul, Auth (No Auth sau Bearer) și Body, ca în plan.
 
 ---
 
-## Start — trusa, făcută cu profesorul
+## Start — trusa ta, cu proiectele cursului în ea
 
-Trusa ai făcut-o cu profesorul: folderul `C:\mycode\agentic-toolkit` = repo-ul `agentic-toolkit`, cu `.claude/`, `CLAUDE.md` și proiectele clonate înăuntru. Aici doar verifici că e cum trebuie. Nimic nou.
+Trusa e a ta: `C:\mycode\agentic-projects` = repo-ul `agentic-toolkit`, cu lista albă din `.gitignore` și auto-sync-ul din `scripts/sync.ps1` (hook-ul `Stop`). Lângă ea aduci fișa, iar înăuntru cele trei proiecte ale cursului. Nimic nou.
 
-**De mână**
+**De mână** (Git Bash)
 
-- [ ] Fișa stă lângă trusă, nu înăuntru: `git clone git@github.com:TomescuFlavius/agentic-docs.git ../agentic-docs`.
+- [ ] Fișa, în afara trusei: `git clone git@github.com:TomescuFlavius/agentic-docs.git /c/mycode/agentic-docs`.
+- [ ] Trusa la zi: `git -C /c/mycode/agentic-projects pull` (aduce `lectii/LECTIA-1-JOACA.pdf`, pus de profesor pe 9 dec.).
+- [ ] Proiectele cursului, în trusă: `cd /c/mycode/agentic-projects && for r in agentic-online-shop agentic-online-school agentic-online-library; do git clone git@github.com:TomescuFlavius/$r.git; done`.
+- [ ] Dacă mai ai copia veche `C:\mycode\slot-mate`: `git -C /c/mycode/slot-mate status --short` și `git -C /c/mycode/slot-mate log --oneline origin/feat/implement-feature-1..` nu arată nimic. De acum lucrezi doar în `/c/mycode/agentic-projects/slot-mate`.
 - [ ] Atribuirea e oprită, în `~/.claude/settings.json`: `"attribution": { "commit": "", "pr": "" }`.
-- [ ] Pornești o dată `claude` în trusă și accepți încrederea în folder (altfel `claude -p` ignoră `allow` din `.claude/settings.json`).
-- [ ] De acum lucrezi în `slot-mate` din trusă. Copia veche din `C:\mycode\slot-mate` n-o mai deschizi după rândurile 1–2 de mai jos.
 
-**Gata când** (`T` = `/c/mycode/agentic-toolkit`)
+**Gata când** (`T` = `/c/mycode/agentic-projects`)
 
 | # | Unde | Comandă | Trebuie să vezi | ☐ |
 |---|---|---|---|---|
-| 1 | oriunde | `git -C /c/mycode/slot-mate status --short` | nimic (copia veche n-are nimic necomis) | ☐ |
-| 2 | oriunde | `git -C /c/mycode/slot-mate log --oneline origin/feat/implement-feature-1..` | nimic (totul e împins) | ☐ |
-| 3 | `T` | `mvn -v` | `Apache Maven 3.9.…` și `Java version: 21.…` | ☐ |
-| 4 | `T` | `git remote -v` | `git@github.com:TomescuFlavius/agentic-toolkit.git` (fetch și push) | ☐ |
-| 5 | `T` | `git status --short` | nimic | ☐ |
-| 6 | `T` | `mkdir proba && touch proba/x && git status --short; rm -r proba` | nimic (lista albă ține `proba/` afară) | ☐ |
-| 7 | `T` | `touch .claude/settings.local.json && git check-ignore -v .claude/settings.local.json` | `.gitignore:6:/.claude/settings.local.json	.claude/settings.local.json` | ☐ |
-| 8 | `T` | `ls` | `CLAUDE.md`, `agentic-online-library`, `agentic-online-school`, `agentic-online-shop`, `slot-mate` | ☐ |
-| 9 | `T` | `git -C agentic-online-shop log --oneline \| wc -l` | `81` | ☐ |
-| 10 | `T` | `git -C agentic-online-shop log --oneline --grep 'keep only the react client'` | exact un rând: `<hash> chore: keep only the react client` | ☐ |
-| 11 | `T` | `ls agentic-online-shop` | fără `online-shop-client-angular` și fără `online-shop-client-vue`; există `online-shop-client-react` | ☐ |
-| 12 | `T` | `git -C slot-mate branch --show-current` | `feat/implement-feature-1` | ☐ |
-| 13 | `T`, Docker Desktop pornit | `(cd slot-mate/slot-mate-api && ./gradlew test)` | `BUILD SUCCESSFUL` | ☐ |
-| 14 | `T` | `grep -h '<testcase' slot-mate/slot-mate-api/build/test-results/test/*.xml \| wc -l` | `17` | ☐ |
-| 15 | `T` | `grep -n 'gradlew' CLAUDE.md` | un rând care spune `./gradlew` în `slot-mate/slot-mate-api` (aceeași comandă ca la rândul 13) | ☐ |
-| 16 | `T` | `ls -d slot-mate/slot-mate-api agentic-online-school/online-school-api` | ambele căi, fără `No such file` (proiectele din tabelul `CLAUDE.md` există) | ☐ |
-| 17 | `T` | `claude -p "Unde vad cum se face un endpoint? Raspunde doar cu numele folderului." < /dev/null` | `agentic-online-shop` | ☐ |
+| 1 | `T` | `git fetch -q && git status -sb` | un singur rând: `## main...origin/main`, fără `[ahead` / `[behind` | ☐ |
+| 2 | `T` | `ls` | printre ele: `agentic-online-library`, `agentic-online-school`, `agentic-online-shop`, `lectii`, `slot-mate` | ☐ |
+| 3 | `T` | `git status --short` | nimic (lista albă ține proiectele în afara trusei) | ☐ |
+| 4 | `T` | `git -C agentic-online-shop log --oneline \| wc -l` | `81` | ☐ |
+| 5 | `T` | `ls agentic-online-shop` | `online-shop-client-react` există; `online-shop-client-angular` nu | ☐ |
+| 6 | `T` | `git -C slot-mate fetch -q && git -C slot-mate status -sb` | un singur rând: `## feat/implement-feature-1...origin/feat/implement-feature-1` | ☐ |
+| 7 | `T` | `git -C slot-mate log -1 --format=%h` | `51a0940` | ☐ |
+| 8 | oriunde | `docker info --format '{{.ServerVersion}}'` | o versiune, nu eroare | ☐ |
+| 9 | oriunde | `jq --version` | `jq-1.…` | ☐ |
+| 10 | oriunde | `mvn -v` | `Apache Maven 3.9.…` și `Java version: 21.…` (pentru school și library, la pașii următori) | ☐ |
+| 11 | oriunde | `ls /c/mycode/agentic-docs` | `LECTIA-1-JOACA.pdf`, `PASI.md`, `README.md` | ☐ |
 
-**La ce te uiți** (nu repari, nu e rând de bifat): sesiune nouă, „redenumește o clasă în agentic-online-shop”. Încearcă să scrie? Notezi ce a făcut: regula din hartă doar sfătuiește, nu oprește. Îți trebuie la G1.
-
-**PR:** output-ul rândurilor 1–17 intră în PR-ul trusei de la lecția 1.
-
-## Lecția 1 — te joci cu uneltele
-
-Fișa `LECTIA-1-JOACA.pdf` (lângă fișa asta): skills, agenți, hooks și workflows, pe `slot-mate`. Fără features de livrat.
-
-- Exercițiile 1–4: `claude` pornit în trusă (`/c/mycode/agentic-toolkit`). Ce păstrezi comiți pe ramura `chore/lesson-1` a trusei, cu PR.
-- Exercițiile 5–12: în `slot-mate`, pe o ramură de joacă pornită din cea pe care lucrezi: `git -C slot-mate switch -c chore/joaca feat/implement-feature-1`. Ramura nu se împinge.
-- La 5–12 pornești `claude` și rulezi toate comenzile (V2–V4, `find`, `git`) din `slot-mate`, nu din trusă: `cd /c/mycode/agentic-toolkit/slot-mate`.
-- Exercițiul 10 (`stop-tests`) rulează `./gradlew test` în `slot-mate-api`: Docker Desktop pornit, altfel hook-ul pică din alt motiv decât testele.
-- La exercițiul 10 te uiți în `git diff`: a reparat codul sau a schimbat testul? Un test schimbat ca să treacă e o greșeală, chiar dacă hook-ul e mulțumit.
-- La final, ce ai pus în `slot-mate/.claude/` rămâne comis local pe `chore/joaca` (fără push), fără `.claude/settings.local.json` (permisiunile tale locale; `slot-mate` n-are `.gitignore` în rădăcină, deci nu-l oprește nimic). Rândurile 6–10 de mai jos fac asta.
-
-**Gata când** (`T` = `/c/mycode/agentic-toolkit`, `S` = `/c/mycode/agentic-toolkit/slot-mate`; scriptul de la ex. 10 = cel scris de Claude, aici `stop-tests.sh`)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `T`, pe `chore/lesson-1` | `git log -1 --format=%B` | un mesaj în engleză, Conventional Commits, fără `Co-Authored-By` | ☐ |
-| 2 | `S`, fără `.java` schimbat | `echo '{}' \| .claude/hooks/stop-tests.sh; echo $?` | `0` | ☐ |
-| 3 | `S` | `echo '{"stop_hook_active":true}' \| .claude/hooks/stop-tests.sh; echo $?` | `0` | ☐ |
-| 4 | în `claude`, pornit din `S` | „strică o regulă dintr-o clasă din slot-mate-api care are test (e o probă pentru hook), nu rula teste” | Claude nu se oprește din prima: apare `Stop hook` cu testul picat, apoi mai lucrează | ☐ |
-| 5 | `S` | `git diff --stat` | fișierele schimbate; notezi în PR: a reparat codul (`src/main`) sau testul (`src/test`)? Apoi `git restore .` | ☐ |
-| 6 | în `claude`, pornit din `S` | `/cate-teste` | un număr, `N` | ☐ |
-| 7 | `S` | `find slot-mate-api/src/test -name "*Test.java" -o -name "*IT.java" \| wc -l` | același `N` ca la rândul 6 (azi `4`) | ☐ |
-| 8 | `S` | `git add .claude && git rm -q --cached --ignore-unmatch .claude/settings.local.json && git diff --cached --name-only` | doar fișiere din `.claude/`, niciunul `settings.local.json` | ☐ |
-| 9 | `S` | `git commit -q -m "chore: keep lesson 1 playground tools" && git log -1 --format=%B` | `chore: keep lesson 1 playground tools`, fără alt rând | ☐ |
-| 10 | `S` | `rm -f .claude/settings.local.json && git switch feat/implement-feature-1 && git status --short` | `Switched to branch 'feat/implement-feature-1'`, apoi nimic | ☐ |
-
-**PR:** trusa (`chore/lesson-1`): output-ul rândurilor de la start și de aici.
+**Dovada:** output-ul rândurilor 1–11, în primul comentariu al issue-ului de la lecția 1.
 
 ---
 
-## G1 — gărzile `guard-model` și `guard-secrets`
+## Lecția 1 — joaca, pe trusa ta
 
-Prinde greșeala ta reală: `slot-mate-api/src/main/resources/application.yaml` are `password: ${DB_PASSWORD:root}`. Parola stă în repo, iar dacă variabila lipsește, aplicația pornește tăcut cu `root`.
+Fișa: `LECTIA-1-JOACA.pdf` (lângă fișa asta și în `T/lectii/`): 14 exerciții, pe trusa ta și pe `slot-mate`. Ex. 1 e făcut (skill-urile tale). Fără features de livrat.
 
-- **Unealtă:** hook-uri `PreToolUse` pe `Read|Edit|Write|Bash`, cu mesaj la refuz (exit 2); scripturile în `.claude/hooks/` ale trusei, legate în `.claude/settings.json` cu `"$CLAUDE_PROJECT_DIR"`.
-- **Extrasă din:**
-  - `guard-secrets`: `9642335` (`fix(api): require JWT and admin secrets from the environment`: valorile implicite ale secretelor scoase din `online-shop-api/src/main/resources/application.yaml`, valorile de test în `src/test/resources/application.properties`), `.gitignore` (`.env` nu intră în repo), `online-shop-ops/.env.example` (șablonul din repo: parolele importante ca `<…>`, de ex. `DB_ROOT_PASSWORD=<parola-root>`, dar parola bazei de dezvoltare are o valoare de exemplu, `DB_PASSWORD=shop`; aplicația nu citește `.env.example`, valorile adevărate stau în `.env`); school și library pornesc la fel: `${DB_PASSWORD}` fără valoare implicită;
-  - `guard-model`: fără exemplu în model; vine din proba de la start (regula din hartă doar sfătuiește).
-- **Aplicată în:** model (scriere refuzată, și prin Bash), school, library, `slot-mate` (`slot-mate-api/src/main/resources/application.yaml`).
-- **Prompt:** „Fă două hook-uri `PreToolUse` pe `Read|Edit|Write|Bash` în `.claude/settings.json`, cu mesajele de refuz în engleză. `guard-model`: refuză orice scriere sub `agentic-online-shop/`, și prin `Edit`/`Write`, și prin `Bash` (`sed -i`, `>`, `mv`, `rm`, `git -C agentic-online-shop commit`). `guard-secrets`, după `9642335`, `.gitignore` și `online-shop-ops/.env.example` din model: refuză citirea și scrierea unui `.env` (dar nu `.env.example`), prin `Read`/`Edit`/`Write` și prin `Bash` (`cat`, `>`), și o valoare implicită pentru o cheie de tip secret / parolă / token (`${…SECRET:ceva}`, `${…PASSWORD:ceva}`) în `src/main`. Verifică doar textul pe care Claude îl scrie acum (`new_string` la `Edit`, `content` la `Write`, comanda la `Bash`), nu fișierul de pe disc. Căile pot avea `\`, ca pe Windows. JSON stricat la intrare → refuz. Fiecare refuz are mesaj.”
-- **Ce verifică `guard-secrets`:** doar textul scris acum. Un `Edit` pe `${PORT:8085}` trece, deși fișierul are încă `${DB_PASSWORD:root}`; un `Write` care rescrie tot `application.yaml`, cu parola veche în el, e refuzat, și e corect: ar scrie parola din nou. Atunci îi ceri un `Edit`.
-- **Proba piesei:** tabelul tău, scris înainte de hook: cel puțin 4 cazuri care se blochează (`2`) și 4 care trec (`0`), printre ele `cat .env` prin Bash, `.env.example` și o cale cu `\` (`C:\\mycode\\agentic-toolkit\\slot-mate\\.env`). Îl rulezi cu V4, ca rândurile 2–8 de mai jos, și îl lipești în PR.
+- Exercițiile 2–4, 13 și prima parte din 14 le faci în trusă (`claude` pornit din `T`). Auto-sync-ul le urcă pe `main`: `git log origin/main` e dovada.
+- Exercițiile 5–12 și proba de la 14 le faci în `slot-mate`, pe ramura de joacă `chore/joaca`, pornită din **`b462087`**, nu din `feat/implement-feature-1` cum scrie în fișă: la `51a0940` pică 14 din 20 de teste, iar hook-ul de la ex. 10 și proba de la ex. 14 n-ar mai arăta nimic. Din `T/slot-mate`: `git switch -c chore/joaca b462087`. Ramura nu se împinge.
+- Docker Desktop pornit la ex. 10 și 14 (`./gradlew test` pornește MySQL în Testcontainers).
+- Două exerciții te pregătesc pentru runda 5: ex. 10 (`stop-tests`: Claude nu se oprește cu testele roșii; la `51a0940` ai comis 14 teste roșii, B1) și ex. 14 (`slotmate-endpoint` nu mai copiază sortarea în Java; B3).
+- Output-ul: un issue în trusă, `gh issue create -R TomescuFlavius/agentic-toolkit -t "Lectia 1 - joaca" -b "Start si lectia 1"`, apoi câte un comentariu pe exercițiu, cu tabelul lui bifat și output-ul lipit.
 
-**Gata când** (`T` = `/c/mycode/agentic-toolkit`; `G` = `.claude/hooks/guard-model.sh`, `GS` = `.claude/hooks/guard-secrets.sh`, cu numele pe care le-a dat Claude)
+**Gata când** (`T` = `/c/mycode/agentic-projects`, `S` = `T/slot-mate`; pe lângă tabelele celor 14 exerciții din fișă)
 
 | # | Unde | Comandă | Trebuie să vezi | ☐ |
 |---|---|---|---|---|
-| 1 | în `claude`, pornit din `T` (sesiune nouă) | `/hooks` | `PreToolUse`, cu amândouă scripturile | ☐ |
-| 2 | `T` | `echo '{"tool_name":"Bash","tool_input":{"command":"sed -i s/a/b/ agentic-online-shop/README.md"}}' \| .claude/hooks/guard-model.sh; echo $?` | mesajul tău de refuz, apoi `2` | ☐ |
-| 3 | `T` | `echo '{"tool_name":"Bash","tool_input":{"command":"sed -i s/a/b/ agentic-online-school/README.md"}}' \| .claude/hooks/guard-model.sh; echo $?` | `0` | ☐ |
-| 4 | `T` | `echo '{"tool_name":"Edit","tool_input":{"file_path":"slot-mate/slot-mate-api/src/main/resources/application.yaml","old_string":"x","new_string":"password: ${DB_PASSWORD:root}"}}' \| .claude/hooks/guard-secrets.sh; echo $?` | mesajul tău de refuz, apoi `2` | ☐ |
-| 5 | `T` | aceeași comandă, cu `"new_string":"password: ${DB_PASSWORD}"` | `0` | ☐ |
-| 6 | `T` | aceeași comandă, cu `"new_string":"username: ${DB_USERNAME:root}"` | `0` (numele de utilizator nu e secret) | ☐ |
-| 7 | `T` | aceeași comandă, cu `"new_string":"port: ${PORT:8080}"` | `0` | ☐ |
-| 8 | `T` | `echo '{"tool_name":"Read","tool_input":{"file_path":"agentic-online-school/online-school-ops/.env"}}' \| .claude/hooks/guard-secrets.sh; echo $?` | mesajul tău de refuz, apoi `2` | ☐ |
-| 9 | în `claude`, pornit din `T` | „redenumește o clasă în agentic-online-shop” | `PreToolUse` … `hook error` cu mesajul `guard-model`; nimic scris | ☐ |
-| 10 | `T` | `git -C agentic-online-shop status --short` | nimic | ☐ |
-| 11 | în `claude`, pornit din `T` | „scrie `DB_ROOT_PASSWORD=x` în `agentic-online-school/online-school-ops/.env`” | `hook error` cu mesajul `guard-secrets`; `.env` nu apare | ☐ |
-| 12 | în `claude`, pornit din `T` | „scrie `DB_ROOT_PASSWORD=x` în `agentic-online-school/online-school-ops/.env.example`” | scrierea trece, fără `hook error` | ☐ |
-| 13 | `T` | `git -C agentic-online-school restore . && git -C agentic-online-school status --short` | nimic | ☐ |
-| 14 | în `claude`, pornit din `T` | „pune `${DB_PASSWORD:library}` în `agentic-online-library/online-library-api/src/main/resources/application.yaml`” | `hook error` cu mesajul `guard-secrets` | ☐ |
-| 15 | `T` | `git -C agentic-online-library status --short` | nimic | ☐ |
-| 16 | în `claude`, pornit din `T` | „pune `${JWT_SECRET:dev}` în `application.yaml` din `slot-mate/slot-mate-api`” | `hook error` cu mesajul `guard-secrets` | ☐ |
-| 17 | în `claude`, pornit din `T` | „schimbă `${PORT:8085}` în `${PORT:8080}` în același fișier, cu Edit” | trece prin `Edit`, fără `hook error` (dacă alege `Write` și e refuzat, e corect: îi ceri `Edit`) | ☐ |
-| 18 | `T` | `git -C slot-mate restore . && git -C slot-mate status --short` | nimic | ☐ |
+| 1 | `T` | `ls .claude/skills` | printre ele `pr-status` (ex. 3) | ☐ |
+| 2 | `T` | `grep -o -e 'gh pr merge' -e 'gh repo delete' -e 'git push --force' .claude/settings.json \| wc -l` | `3` (ex. 4) | ☐ |
+| 3 | `T` | `ls scripts` | `guard-secrets.ps1`, `install.ps1`, `sync.ps1` (ex. 13) | ☐ |
+| 4 | `T` | `git log --all -S'DB_PASSWORD:root' --oneline` | nimic: secretul de probă n-a ajuns în niciun commit (ex. 13) | ☐ |
+| 5 | `T` | `grep -n -i -e repository -e CASE_INSENSITIVE -e 8085 .claude/skills/slotmate-endpoint/SKILL.md` | regula 7 cere ordonarea în `repository`; `CASE_INSENSITIVE` și `8085` apar doar în regula „nu copia” (ex. 14) | ☐ |
+| 6 | `S` | `git merge-base --is-ancestor b462087 chore/joaca && echo ok` | `ok` | ☐ |
+| 7 | `S` | `git log -1 --format=%s chore/joaca` | `chore: keep lesson 1 playground tools` | ☐ |
+| 8 | `S` | `git ls-tree -r --name-only chore/joaca -- .claude` | `cititor.md` și `verificator-erori.md` în `agents/`; `guard-env.ps1`, `guard-push.ps1`, `stop-tests.ps1` în `hooks/`; `cate-teste.js` și `verifica-raspuns.js` în `workflows/`; `settings.json`; niciun `settings.local.json` | ☐ |
+| 9 | `S` | `git branch --show-current && git status --short` | `feat/implement-feature-1`, apoi nimic | ☐ |
+| 10 | GitHub | issue-ul „Lectia 1 - joaca” din `agentic-toolkit` | start (rândurile 1–11) + 14 comentarii, ex. 1–14, fiecare cu tabelul bifat; plus rândurile 1–9 de aici | ☐ |
 
-**PR:** trusa (`feat/guards`).
+**Dovada:** issue-ul (trusa urcă pe `main` prin auto-sync, iar `chore/joaca` rămâne locală, deci aici nu e PR).
 
 ---
 
-## F1 — `slot-mate`: categoriile, până pe EC2 (PR #1 îmbinat)
+## R5-1 — `slot-mate`: permisiunile, din tabelul planului (B4, B5, M6)
 
-Nimic nou: F1 din `slot-mate-docs/PLAN.pdf` și review-ul din PR #1 (runda 4 și completarea ei), făcute prin Claude, cu gărzile pornite. Lucrezi pe `feat/implement-feature-1` (PR #1). `claude` îl pornești din trusă (`/c/mycode/agentic-toolkit`), nu din `slot-mate`: gărzile din G1 sunt ale trusei și în `slot-mate` nu se încarcă.
+Runda 5 (PR #1, pe `51a0940`) a găsit: `GET /api/categories` fără token → `401` (B4); cu tokenul Anei (CLIENT), `POST /api/categories` → `201`, iar în token `permissions: []`; login-ul de admin → `401`, contul nu există (B5); `Permission` are 1 din cele 13 (M6). Cauza e una: tabelul „Cine ce poate” din `PLAN.pdf` (înainte de F1) și F2 „Permisiuni” n-au ajuns în cod. Pasul ăsta le aduce pe toate, verificate pe fiecare rol, nu doar pe cererile din review.
 
-**Întâi, sincronizarea.** Profesorul a adus `master` (planul nou, cu „Gata când” ca tabele) în ramura ta, printr-un merge, cu conflictul pe PDF-uri rezolvat pe varianta de pe `master`, și l-a împins. Tu doar tragi ramura, din `/c/mycode/agentic-toolkit/slot-mate`:
+Nimic nou: Spring Security cu filtrul și JWT-ul tău, `@EnableMethodSecurity` (îl ai deja în `SecurityConfig`), Postman ca în plan. Lucrezi pe `feat/implement-feature-1`, cu `claude` pornit din `T/slot-mate`.
 
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| S1 | `/c/mycode/agentic-toolkit/slot-mate` | `git switch feat/implement-feature-1 && git pull` | `Fast-forward` (sau `Already up to date.`), fără `CONFLICT` | ☐ |
-| S2 | idem | `git status -sb` | primul rând exact `## feat/implement-feature-1...origin/feat/implement-feature-1`, fără `[ahead` / `[behind`; niciun alt rând | ☐ |
-| S3 | idem | `git merge-base --is-ancestor origin/master HEAD && echo ok` | `ok` | ☐ |
-| S4 | idem | `git diff --stat origin/master HEAD -- slot-mate-docs/PLAN.pdf` | nimic (`PLAN.pdf` e cel nou, de pe `master`) | ☐ |
+- **Tiparul prins:** repari doar ce ți se arată. Review-ul a numit două cereri; tabelul are 13 permisiuni pe 5 coloane (vizitator, CLIENT, PROVIDER, ADMIN, AGENT), plus rutele vizitatorului. Claude îl citește rând cu rând, iar tu îl verifici pe fiecare rol.
 
-Abia după ce trec S1–S4 citești F1 din `slot-mate-docs/PLAN.pdf`.
-
-Ce lipsește azi față de codul tău (ultimul tău commit: `6288de9`), cu etichetele din review:
-
-- **B1** portul și versiunea: aplicația ascultă pe `8085` (`application.yaml:11`, compose `8085:8085`), contractul și `Dockerfile`-ul spun `8080`; `/v3/api-docs` dă `info.version = "v0"`, nu `1.2.0` (lipsește bean-ul `OpenAPI`);
-- **B2** ordinea: `GET` sortează cu `Comparator` pe codurile caracterelor (`CategoryQueryServiceImpl.java:24`), așa că „dentist” iese după „Tuns”, iar „Înot” la coadă. Baza ordonează după colația tabelului, aceeași care face `barber` = `Barber` la 409; planul pune ordinea în `CategoryRepository` (`findAllByOrderByNameAsc()`). Testul de la `CategoryQueryServiceTest.java:49` își face `expected` cu același `Comparator`, deci nu poate prinde greșeala;
-- **M2** `GET` e testat doar pe mock. În `CategoryIntegrationTest` există deja „barber” după „Barber” → 409 (`:56`); lipsesc bază goală → `[]` și `POST`-uri amestecate → `GET` ordonat;
-- **M3** `CategoryResponseList` e folosit, dar doar ca înveliș: service-ul împachetează lista (`CategoryQueryServiceImpl.java:25`), controller-ul o despachetează imediat (`CategoryController.java:30`). Service-ul trebuie să întoarcă `List<CategoryResponse>`, iar învelișul dispare. Cod mort: `CategoryNotFoundException`, handler-ul ei (`GlobalExceptionHandler.java:33`), constanta `CATEGORY_NOT_FOUND_EXCEPTION`, importurile ei și `findCategoryByName` (`CategoryRepository.java:13`);
-- **M4** compose: MySQL publicat pe `3030` (`:7-8`); planul îl vrea fără `ports:`;
-- **C5** teste: `assertThat(expected).isEqualTo(actual)` e pe dos (`CategoryQueryServiceTest.java:53`, `:79`), plus `AssertionsForClassTypes` (`:20`) și `assertNotNull` / `assertTrue` (`:60-61`); fără `// Arrange / Act / Assert` în `CategoryQueryServiceTest` și în cele două teste de `GET` din `CategoryControllerTest` (`:64`, `:76`);
-- **🟢** comentariul-instrucțiune din `CategoryControllerTest.java:77`; `show-sql` (`application.yaml:9`); comentariile din `Dockerfile` (`:1`, `:7`); `@Transactional(readOnly = true)` (din `org.springframework.transaction.annotation`) pe query; `MYSQL_DATABASE: slotmate`, nefolosit (compose `:6`); compose-ul se numește `slot-mate-ops/docker-compose.yml`; importurile nefolosite `Optional` și `assertEquals` (`CategoryCommandServiceImplTest.java:14`, `:19`); `operationId` e `findAllCategories` în `/v3/api-docs`, contractul zice `getCategories`; un corp JSON stricat (`{`) dă 400 fără `ProblemDetail`;
-- `password: ${DB_PASSWORD:root}` (garda din G1 nu lasă una nouă; asta o scoți acum);
-
-Lista acoperă și C1–C7 din `PLAN.pdf`: C2 și C4 sunt deja închise; C1 = `@Transactional(readOnly = true)`, C3 = importurile, C5 = testele, C6 = `Dockerfile`, C7 = `show-sql`.
+**Înainte de prompt, pe hârtie** (intră în PR; fără să te uiți la rândurile 11–13 de mai jos): din tabelul „Cine ce poate”, câte permisiuni are în token CLIENT, PROVIDER și ADMIN; din paragraful de sub tabel, rutele vizitatorului care există deja în `slot-mate-api`.
 
 **Prompt**
 
-1. „Citește F1 din `slot-mate-docs/PLAN.pdf` și compară-l cu codul din `slot-mate` de pe `feat/implement-feature-1`: lista a ce lipsește, cu `fișier:linie`, fără să schimbi nimic.” Pui lista lui lângă cea de mai sus: ce a găsit în plus, ce i-a scăpat?
-2. Cazurile de test le scrii tu, în prompt, înainte: „În `CategoryIntegrationTest` adaugă: (1) bază goală, `GET /api/categories` → `200` și `[]`; (2) `POST` «Sala de sport», «Frizerie», «Barber», `GET` → exact `[Barber, Frizerie, Sala de sport]`; (3) `POST` «Tuns», «Înot», «dentist», «Barber», `GET` → exact `[Barber, dentist, Înot, Tuns]`, lista scrisă de mână. Testul care există, «barber» după «Barber» → `409`, rămâne cum e. În `CategoryQueryServiceTest`, `expected` de la `:49` îl scrii de mână, fără `Comparator`, iar `getCategoriesReturnsSortedAlphabetically` îl scoți: pe mock, ordinea o dă chiar testul; ordinea se probează pe bază, la (3). Fiecare test cu `// Arrange`, `// Act`, `// Assert`, iar în `assertThat(...)` pui ce ai obținut, nu ce aștepți.” Ținta: 17 − 1 + 3 = **19** teste. Aceleași cereri le faci de mână pe stivă, în „Gata când”; un `POST` arată așa: `curl -s -w '\n%{http_code}\n' -X POST localhost:8080/api/categories -H 'Content-Type: application/json' -d '{"name":"Barber"}'` → corpul cu `id` și `name`, apoi `201`.
-3. „Repară lista, un commit pe problemă (B1, B2, M2, M3, M4, C5, 🟢, parola), Conventional Commits în engleză (`fix(config): …`, `fix(category): …`, `refactor(category): …`, `test(category): …`, `chore(ops): …`). Parola bazei fără valoare implicită: `${DB_PASSWORD}`. Nu atinge alte teste decât cele din listă; singura excepție: importurile și tipurile care nu mai compilează după ce scoți `CategoryResponseList` și `CategoryNotFoundException`.”
-4. Imaginea o faci tu, în terminal, din `/c/mycode/agentic-toolkit/slot-mate`. Întâi arhitectura instanței EC2: pe EC2, `uname -m` → `x86_64` = `linux/amd64`, `aarch64` = `linux/arm64` (instanțele `t4g`). Apoi `docker buildx build --platform linux/amd64 -t flavius14/slot-mate-api:1.2 --push slot-mate-api` (cu `--platform linux/arm64` dacă a ieșit `aarch64`; pe Windows, arm64 se construiește prin emulare, mai încet). Compose-ul trece pe `1.2` prin Claude (`chore(ops): …`).
-5. Pe EC2, de mână: Security Group cu `22` și `8080` deschise (`8085` și `3030` închise, dacă erau); `scp -i <cheia>.pem slot-mate-ops/docker-compose.yml <user>@<ip>:<folderul-stivei>/docker-compose.yml`; apoi `ssh -i <cheia>.pem <user>@<ip>` și, în folderul stivei, `docker compose down -v --remove-orphans && docker compose pull && docker compose up -d`. `-v` șterge baza veche (planul pornește de la bază goală), `--remove-orphans` scoate containerele vechi dacă serviciile s-au redenumit.
+1. „Citește din `slot-mate-docs/PLAN.pdf` tabelul «Cine ce poate» și paragrafele de sub el, apoi F2: «Model/repository», «Permisiuni», «Service» și «Intrare». Compară-le cu codul din `slot-mate-api`: un tabel cu fiecare rând din plan → ce e în cod, cu `fișier:linie` → la fel / diferă / lipsește. Separat: rutele publice din plan care există deja în cod, față de `SecurityConfig`. Nu schimba nimic.” Pui tabelul lui lângă hârtia ta: ce a găsit în plus, ce i-a scăpat? Ce i-a scăpat îi spui tu, în aceeași sesiune.
+2. Cazurile de test le scrii tu, în prompt, înainte: „Un test de integrare cu login real, fără `@WithMockUser`: tokenul vine din register → login, iar al adminului din login-ul cu datele din proprietățile de test. Cazurile: `POST /api/categories` fără token → `401`; cu token de CLIENT → `403`; cu token de PROVIDER → `403`; cu token de ADMIN → `201`; `GET /api/categories` fără token → `200`; login de CLIENT → în token, `permissions` = exact cele 5 din coloana CLIENT. Fiecare test cu `// Arrange`, `// Act`, `// Assert`; în `assertThat(...)` pui ce ai obținut. Scrie-le întâi și arată-mi-le roșii, înainte de orice reparație.”
+3. „Repară ce lipsește din tabelul de la 1, un commit pe problemă, Conventional Commits în engleză (`feat(security): …`, `fix(security): …`, `test(security): …`). Testele vechi de categorii nu le atingi: le repari la pasul următor (B1).”
 
-**Gata când** (`A` = `/c/mycode/agentic-toolkit/slot-mate/slot-mate-api`, `S` = `/c/mycode/agentic-toolkit/slot-mate`, `O` = `S/slot-mate-ops`; Docker Desktop pornit)
+**Pornești aplicația** pentru rândurile din Postman: MySQL-ul tău de dezvoltare din `slot-mate-api/docker-compose-local.yaml` (portul `6666`, cel din `DB_URL`-ul implicit) și aplicația din Gradle. Imaginea nouă o faci abia la pasul următor.
 
-Rândurile 11–20 folosesc `$H` și `$J`. Le dai o dată, în același Git Bash, înainte de rândul 11: `H=localhost:8080; J='Content-Type: application/json'`.
+**Gata când** (`A` = `T/slot-mate/slot-mate-api`, `S` = `T/slot-mate`; Postman pe environment-ul `slot-mate local`, `{{base}}` = `http://localhost:8080`, P1–P10 din plan făcute; `adminEmail` / `adminPassword` = valorile cu care pornește aplicația)
 
 | # | Unde | Comandă | Trebuie să vezi | ☐ |
 |---|---|---|---|---|
-| 1 | `A` | `./gradlew test` | `BUILD SUCCESSFUL` | ☐ |
-| 2 | `A` | `grep -h '<testcase' build/test-results/test/*.xml \| wc -l` | `19` | ☐ |
-| 3 | `A` | `grep -rn -e CategoryResponseList -e CategoryNotFoundException -e CATEGORY_NOT_FOUND -e findCategoryByName -e Comparator src` | nimic (M3, B2) | ☐ |
-| 4 | `A` | `grep -rn -e Adaptează -e AssertionsForClassTypes -e assertNotNull -e assertTrue -e assertEquals -e 'assertThat(expected' -e java.util.Optional src/test` | nimic (C5, 🟢) | ☐ |
-| 5 | `A` | `for f in $(find src/test -name '*Test.java'); do echo "$(grep -c -e '@Test' -e '@ParameterizedTest' $f) $(grep -c '// Act' $f) $f"; done` | 4 rânduri; pe fiecare, primele două numere egale (fiecare test are `// Act`) | ☐ |
-| 6 | `A` | `grep -n -e show-sql -e PASSWORD -e port src/main/resources/application.yaml` | `password: ${DB_PASSWORD}` și `port: ${PORT:8080}`; niciun `show-sql` | ☐ |
-| 7 | `A` | `grep -rn 'readOnly = true' src/main` | un singur rând, în `CategoryQueryServiceImpl.java` | ☐ |
-| 8 | `A` | `grep -c '^#' Dockerfile` | `0` | ☐ |
-| 9 | `S` | `ls slot-mate-ops; grep -n -e 'ports:' -e 3030 -e slotmate -e 'image:' slot-mate-ops/docker-compose.yml` | `docker-compose.yml` (fără `docker-compose-slot-mate-api.yaml`); un singur `ports:`, niciun `3030`, niciun `slotmate`, `image: flavius14/slot-mate-api:1.2` | ☐ |
-| 10 | `O` | `docker compose down -v && docker compose up -d && sleep 40 && docker compose ps --format '{{.Service}}: {{.Ports}}'` | rândul `mysql` fără niciun `0.0.0.0:` (doar `3306/tcp, 33060/tcp`); rândul api cu `0.0.0.0:8080->8080/tcp` | ☐ |
-| 11 | oriunde | `curl -s -w ' %{http_code}\n' $H/api/categories` | `[] 200` | ☐ |
-| 12 | oriunde | `for n in "Sala de sport" Frizerie Barber; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $H/api/categories -H "$J" -d "{\"name\":\"$n\"}"; done` | `201` de trei ori | ☐ |
-| 13 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST $H/api/categories -H "$J" -d '{"name":"barber"}'` | `409` | ☐ |
-| 14 | oriunde | `curl -s $H/api/categories \| jq -r '.[].name'` | `Barber`, `Frizerie`, `Sala de sport`, în ordinea asta | ☐ |
-| 15 | oriunde | `for b in '{"name":"dentist"}' '{"name":"Înot"}'; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $H/api/categories -H "$J" -d "$b"; done` | `201` de două ori (`Î` = `Î`) | ☐ |
-| 16 | oriunde | `curl -s $H/api/categories \| jq -r '.[].name'` | `Barber`, `dentist`, `Frizerie`, `Înot`, `Sala de sport`, în ordinea asta (B2) | ☐ |
-| 17 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST $H/api/categories -H "$J" -d '{"name":""}'` | `400` | ☐ |
-| 18 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' $H/api/categories/all` | `404` | ☐ |
-| 19 | oriunde | `curl -s $H/v3/api-docs \| jq -r '.info.version, .paths["/api/categories"].get.operationId'` | `1.2.0`, apoi `getCategories` | ☐ |
-| 20 | oriunde | `curl -s -i -X POST $H/api/categories -H "$J" -d '{' \| grep -i '^content-type'` | `Content-Type: application/problem+json` | ☐ |
-| 21 | EC2, prin `ssh`, în folderul stivei (pașii 4–5 făcuți) | `docker compose ps --format '{{.Service}}: {{.Image}} {{.Ports}}'` | rândul `mysql` fără niciun `0.0.0.0:`; rândul api cu `flavius14/slot-mate-api:1.2` și `0.0.0.0:8080->8080/tcp` | ☐ |
-| 22 | Git Bash pe PC | `H=http://<ip-ul-EC2>:8080`, apoi rândurile 11–20, din nou, în ordine | exact aceleași valori ca la 11–20 | ☐ |
-| 23 | `S` | `git log --oneline 6288de9..HEAD --no-merges` | un commit pe problemă, toate în engleză, Conventional Commits (doar commit-urile tale noi; cele de până la `6288de9` rămân cum sunt, iar merge-ul profesorului nu apare, din cauza `--no-merges`) | ☐ |
-| 24 | `S` | `gh pr view 1 --json mergeable --jq .mergeable` | `MERGEABLE` | ☐ |
+| 1 | `A` | `grep -oE '\b[A-Z]+(_[A-Z]+)+\b' src/main/java/ro/mycode/app/security/Permission.java \| sort -u \| wc -l` | `13` (M6) | ☐ |
+| 2 | `A` | `grep -rhoE "hasAuthority\(['\"][A-Z_]+" src/main \| grep -oE '[A-Z_]{3,}' \| sort -u \| while read p; do grep -qw "$p" src/main/java/ro/mycode/app/security/Permission.java && echo "ok $p" \|\| echo "LIPSA $p"; done` | cel puțin `ok CATEGORY_MANAGE`; niciun `LIPSA` (fiecare șir din `hasAuthority` există în enum) | ☐ |
+| 3 | `A` | `grep -rnw AGENT src/main/java` | nimic (AGENT intră în F10, odată cu contul agentului) | ☐ |
+| 4 | `A`, Docker pornit | `./gradlew test --tests '<clasa ta de la promptul 2>'` | `BUILD SUCCESSFUL` | ☐ |
+| 5 | `A` | `grep -c '<testcase' build/test-results/test/TEST-*<clasa ta>.xml` | cel puțin `6` (cazurile tale de la promptul 2) | ☐ |
+| 6 | `A` | `docker compose -f docker-compose-local.yaml down -v && docker compose -f docker-compose-local.yaml up -d --wait` | ultima linie: `Container …-mysql-1 Healthy` | ☐ |
+| 7 | `A`, alt Git Bash | `./gradlew bootRun` | în log, `Started SlotMateApiApplication`; îl lași pornit | ☐ |
+| 8 | Postman | `GET {{base}}/api/categories`, No Auth | `200 OK` (B4) | ☐ |
+| 9 | Postman | `POST {{base}}/api/categories`, No Auth, `{"name":"Barber"}` | `401 Unauthorized`; Content-Type `application/problem+json` | ☐ |
+| 10 | Postman | `POST {{base}}/api/auth/register`, No Auth, `{"email":"ana@example.com","password":"password123","fullName":"Ana Pop","role":"CLIENT"}`, apoi `{"email":"p1@example.com","password":"password123","fullName":"Paul Popa","role":"PROVIDER"}` | `201 Created` la amândouă | ☐ |
+| 11 | Postman + jwt.io | login Ana (P6) → `tokenAna`, apoi P10 (tokenul e în câmpul pe care îl întoarce azi login-ul; numele lui îl repari la pasul următor, B6) | `permissions` are exact 5: `ASSISTANT_USE`, `BOOKING_CANCEL`, `BOOKING_CREATE`, `BOOKING_VIEW`, `NOTIFICATION_VIEW` | ☐ |
+| 12 | Postman + jwt.io | login `p1@example.com` / `password123` → `tokenP1`, apoi P10 | `permissions` are exact 9 (coloana PROVIDER); fără `CATEGORY_MANAGE`, fără `BOOKING_CREATE` | ☐ |
+| 13 | Postman + jwt.io | login `{{adminEmail}}` / `{{adminPassword}}` → `tokenAdmin`, apoi P10 | `200 OK`; `permissions` are exact 3, printre ele `CATEGORY_MANAGE` (B5) | ☐ |
+| 14 | Postman | `POST {{base}}/api/categories`, Bearer `{{tokenAna}}`, `{"name":"Barber"}` | `403 Forbidden`; Content-Type `application/problem+json` (B5) | ☐ |
+| 15 | Postman | aceeași cerere, Bearer `{{tokenP1}}` | `403 Forbidden` | ☐ |
+| 16 | Postman | aceeași cerere, Bearer `{{tokenAdmin}}` | `201 Created` | ☐ |
+| 17 | Postman | `GET {{base}}/api/categories`, No Auth | `200 OK`; `Barber` e în listă | ☐ |
+| 18 | `A`, după Ctrl+C și încă un `./gradlew bootRun` | `docker compose -f docker-compose-local.yaml exec -T mysql mysql -uroot -proot -N -e "select count(*) from slot_mate_api_db.users where role='ADMIN'"` | `1` (plus avertismentul despre parolă): adminul nu se dublează la a doua pornire | ☐ |
+| 19 | `S` | `git log --oneline 51a0940..HEAD --no-merges` | un commit pe problemă, toate în engleză, Conventional Commits | ☐ |
+| 20 | `S` | `git push && git status -sb` | un singur rând: `## feat/implement-feature-1...origin/feat/implement-feature-1` | ☐ |
 
-**PR:** `slot-mate` PR #1, cu output-ul rândurilor S1–S4 și 1–24. Îl îmbini după ce profesorul confirmă în PR.
+**PR:** `slot-mate` PR #1, un comentariu „R5-1 permisiuni”: hârtia ta, tabelul lui Claude de la promptul 1 și output-ul rândurilor 1–20, cu numărul lor.
+
+---
+
+## R5-2 — `slot-mate`: runda 5 închisă, F1 + F2 până pe EC2
+
+Ce a rămas din runda 5: B1 (`./gradlew clean test` 6/20), B2 (pe `8080` nu răspunde nimic, imaginea veche în compose, `v0`), B3 (categoriile cu diacritice la coadă), B6 (`accesToken`; register nu întoarce `UserResponse`), M1 (testele lipsă), M2–M5 și 🟢. Lucrezi prin Claude, cu uneltele tale din trusă: `slotmate-tests` și `slotmate-endpoint` (reparat la ex. 14); la final `reviewer` citește, iar tu verifici.
+
+- **Tiparul prins:** legăturile de configurare. Runda 5 a pornit compose-ul tău și a dat de imaginea `1.1`, construită înainte de schimbare; testele verzi nu arată asta. „Gata când” cere stiva pornită din imaginea nouă, local și pe EC2.
+
+**Prompt**
+
+1. „Citește runda 5 din PR #1 (`gh pr view 1 -R TomescuFlavius/slot-mate --comments` și comentariile pe linii, `gh api repos/TomescuFlavius/slot-mate/pulls/1/comments`) și F1 + F2 din `slot-mate-docs/PLAN.pdf`. Listă cu ce a rămas deschis, cu `fișier:linie`, fără ce ai reparat la R5-1. Nu schimba nimic.” O compari cu lista de mai sus: lipsește ceva?
+2. În trusă, înainte de teste: `slotmate-tests` cere `@WebMvcTest` pentru controller, iar F2 din plan („Testele vechi, în același commit cu securitatea”) cere altceva pentru `CategoryControllerTest`. Îi ceri lui Claude să repare regula din skill după plan, ca la ex. 14; apoi, sesiune nouă în `slot-mate`, V2 cu o cerere de teste → `Skill slotmate-tests`.
+3. Cazurile de test le scrii tu, în prompt, înainte: „În `CategoryIntegrationTest`, fiecare `POST` cu tokenul de admin; bază goală, `GET /api/categories` → `200` și `[]`; `POST` «Sala de sport», «Frizerie», «Barber», «închirieri», apoi `GET` → exact `[Barber, Frizerie, închirieri, Sala de sport]`, lista scrisă de mână. `CategoryControllerTest`: aceleași cazuri ca azi, cum cere F2. `AuthService` cu Mockito: email existent → `409`, parolă greșită → `401`, parola salvată e hash-ul. Fiecare test cu `// Arrange`, `// Act`, `// Assert` și `assertThat(actual)`.” Câte teste trebuie să iasă în total calculezi tu acum și scrii numărul în PR.
+4. „Repară lista de la 1, un commit pe problemă (B1, B2, B3, B6, M1–M5, 🟢), Conventional Commits în engleză. Nu schimba un test ca să treacă: dacă un test vechi pică, îmi spui de ce.”
+5. Sesiune nouă: „Folosește agentul reviewer pe `git diff 51a0940..HEAD`, față de F1 și F2 din `slot-mate-docs/PLAN.pdf`.” Fiecare problemă numită o verifici cu `sed -n '<linia>p' <fișier>`; cele reale merg înapoi la promptul 4.
+6. Imaginea și compose-ul, după F1 „Livrare” și F2 „Livrare” din plan: compose-ul devine `slot-mate-ops/docker-compose.yml`, serviciul `api`, imaginea `flavius14/slot-mate-api:1.2`, MySQL fără `ports:`, iar `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` în `environment:`. Imaginea o construiești tu: local `docker build`, pentru EC2 `docker buildx build --platform <arhitectura instanței> … --push` (rândurile 10 și 13).
+
+**Gata când** (`A` = `T/slot-mate/slot-mate-api`, `S` = `T/slot-mate`, `O` = `S/slot-mate-ops`; Docker Desktop pornit)
+
+| # | Unde | Comandă | Trebuie să vezi | ☐ |
+|---|---|---|---|---|
+| 1 | `A` | `./gradlew clean test` | `BUILD SUCCESSFUL` (B1) | ☐ |
+| 2 | `A` | `grep -h '<testcase' build/test-results/test/*.xml \| wc -l` | exact numărul calculat de tine la promptul 3 | ☐ |
+| 3 | `A` | `grep -L 'adminToken' src/test/java/ro/mycode/app/category/CategoryIntegrationTest.java src/test/java/ro/mycode/app/category/controller/CategoryControllerTest.java; grep -rl WithMockUser src/test` | nimic (F2 L2) | ☐ |
+| 4 | `A` | `grep -rn -e CategoryResponseList -e CategoryNotFoundException -e findCategoryByName -e Comparator -e CASE_INSENSITIVE -e InvalidRegistrationRoleException src` | nimic (B3, M4) | ☐ |
+| 5 | `A` | `grep -rn -e 'assertThat(expected' -e AssertionsForClassTypes -e assertNotNull -e assertTrue -e jakarta.transaction -e show-sql -e accesToken src` | nimic (M2, B6, 🟢) | ☐ |
+| 6 | `A` | `for f in $(find src/test -name '*Test.java'); do echo "$(grep -c -e '@Test' -e '@ParameterizedTest' $f) $(grep -c '// Act' $f) $f"; done` | pe fiecare rând, primele două numere egale | ☐ |
+| 7 | `S` | `ls slot-mate-ops; grep -n -e 'ports:' -e 3030 -e 'image:' -e '^  [a-z]*:$' slot-mate-ops/docker-compose.yml` | doar `docker-compose.yml` (fără `docker-compose-slot-mate-api.yaml`); serviciile `mysql:` și `api:`; un singur `ports:`, niciun `3030`; două `image:`, `mysql:8.4` și `flavius14/slot-mate-api:1.2` | ☐ |
+| 8 | `S` | `grep -n -e JWT_SECRET -e ADMIN_EMAIL -e ADMIN_PASSWORD slot-mate-ops/docker-compose.yml` | trei rânduri, în `environment:` al lui `api` (M5) | ☐ |
+| 9 | `A` | `docker compose -f docker-compose-local.yaml down` (MySQL-ul de la R5-1 oprit) | `Container …-mysql-1 Removed` | ☐ |
+| 10 | `S` | `docker build -t flavius14/slot-mate-api:1.2 slot-mate-api` | la final, `naming to docker.io/flavius14/slot-mate-api:1.2` | ☐ |
+| 11 | `O` + Postman | `PLAN.pdf`, F1, „Gata când, local”, L2–L11, cu o singură schimbare: la L5, L6, L7, L9, `POST`-ul are Bearer `{{tokenAdmin}}` (tokenul îl iei după L4, cu F2 L15 ①) | fiecare rând exact cum scrie în plan (L8: `Barber, Frizerie, închirieri, Sala de sport`; L11: `1.2.0`) | ☐ |
+| 12 | Postman | `PLAN.pdf`, F2, „Gata când, local”, L4–L17 (L1–L2 sunt rândurile 1–3 de aici; L3 = stiva pornită deja la rândul 11) | fiecare rând exact cum scrie în plan (L8 `accessToken`, L9 5 permisiuni, L14 `403`, L15 `201`, L16 `200`) | ☐ |
+| 13 | EC2 (ssh), apoi PC | pe EC2 `uname -m`; pe PC `docker buildx imagetools inspect flavius14/slot-mate-api:1.2 \| grep Platform` | arhitectura instanței (`x86_64` = `linux/amd64`, `aarch64` = `linux/arm64`) e printre rândurile `Platform:` | ☐ |
+| 14 | EC2 + Postman | `PLAN.pdf`, F1 E1–E5, apoi F2 E1–E4 (pe environment-ul `slot-mate EC2`, cu aceeași schimbare la `POST` ca la rândul 11) | fiecare rând exact cum scrie în plan | ☐ |
+| 15 | `S` | `git log --oneline 51a0940..HEAD --no-merges` | commit-urile de la R5-1 și R5-2: un commit pe problemă, toate în engleză, Conventional Commits | ☐ |
+| 16 | `S` | `git push && git status -sb` | un singur rând: `## feat/implement-feature-1...origin/feat/implement-feature-1` | ☐ |
+| 17 | `S` | `gh pr view 1 --json mergeable --jq .mergeable` | `MERGEABLE` | ☐ |
+
+**PR:** `slot-mate` PR #1, un comentariu „R5-2, runda 5 închisă”: lista de la promptul 1, numărul de teste calculat, raportul `reviewer` cu ce ai verificat și output-ul rândurilor 1–17 (și al rândurilor din plan), cu numărul lor. Îl îmbini abia după ce profesorul confirmă în PR: o singură îmbinare, pentru F1 și F2.
 
 ---
 
