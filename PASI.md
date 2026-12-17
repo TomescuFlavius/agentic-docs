@@ -1,481 +1,238 @@
 # Pașii
 
-Un singur lucru: scoți skill-uri și un agent din `agentic-online-shop` (modelul) și îi aplici în `agentic-online-library`, apoi, neschimbați, în `agentic-online-school`. Opt pași, în ordine: 1–5 = `spring-endpoint` și `reviewer`, pe F1; 6–8 = `spring-jwt-auth`, pe F3a (conturi și token JWT). Runda 5 din `slot-mate` stă separat, în PR #1.
-
-Fiecare pas are: **De ce** · **Prompt** (îl copiezi exact) · **Iese** (fișierul și calea lui) · **Gata când** (comenzile și ce trebuie să vezi).
-
-## Înainte de toate
-
-- `T` = `/c/mycode/agentic-projects` (trusa ta). `claude` îl pornești mereu din `T`: acolo stau skill-urile și agenții (`T/.claude/`).
-- Comenzile: Git Bash. Docker Desktop pornit la pașii 4, 5, 7 și 8 (MySQL-ul de dezvoltare).
-- Ce schimbi în trusă urcă singur pe `main` (auto-sync). Un skill sau un agent se corectează doar în `T/.claude/`, niciodată în codul unui proiect.
-- Gata = TOATE rândurile trec, în ordine. Output-ul fiecărui rând, cu numărul lui, îl lipești în PR-ul pasului (pașii 1–3: în PR-ul de la pasul 4; pasul 6: în PR-ul de la pasul 7).
-- În tabele, `\|` din fișierul brut înseamnă `|` (pe GitHub îl vezi corect).
-
-Trei comenzi de verificare, folosite în tabele după nume. `P` = cererea pe care o trimiți.
-
-V1, ce skill-uri vede Claude:
-
-```
-claude -p "salut" --output-format stream-json --verbose --max-turns 1 < /dev/null | jq -r 'select(.subtype=="init") | .skills[]'
-```
-
-V2, ce unelte a chemat Claude (fără să scrie nimic):
-
-```
-claude -p "$P" --model haiku --output-format stream-json --verbose --max-turns 8 --disallowedTools Edit Write Bash PowerShell < /dev/null | jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use") | .name + " " + (.input.skill // "")'
-```
-
-V3, cine a lucrat: sesiunea ta (`main:`) sau agentul (`agent:`):
-
-```
-claude -p "$P" --output-format stream-json --verbose --max-turns 8 --disallowedTools Edit Write < /dev/null | jq -r 'select(.type=="assistant") | .parent_tool_use_id as $p | .message.content[]? | select(.type=="tool_use") | (if $p then "agent: " else "main:   " end) + .name + " " + (.input.subagent_type // .input.skill // "")'
-```
-
----
-
-## Pasul 1 — Proiectele cursului, în trusă
-
-**De ce:** skill-ul îl scoți din model și îl probezi pe alte două proiecte; toate trei trebuie să stea lângă Claude, în `T`.
-
-**Prompt:** niciunul. Comenzile, de mână:
-
-```
-cd /c/mycode/agentic-projects
-git pull
-for r in agentic-online-shop agentic-online-library agentic-online-school; do git clone git@github.com:TomescuFlavius/$r.git; done
-```
-
-Apoi, în `agentic-online-library/online-library-ops` și în `agentic-online-school/online-school-ops`: `cp .env.example .env` și înlocuiești în `.env` fiecare `<…>` cu o parolă a ta. `.env` îl completezi ÎNAINTE de primul `docker compose up`: MySQL fixează parolele la crearea volumului.
-
-**Iese:** `T/agentic-online-shop`, `T/agentic-online-library`, `T/agentic-online-school` (repo-uri separate, ignorate de lista albă a trusei) și câte un `.env` în `-ops/` (ignorat de git).
-
-**Gata când**
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `T` | `git status --short` | nimic | ☐ |
-| 2 | `T` | `git -C agentic-online-shop log --oneline \| wc -l` | `81` | ☐ |
-| 3 | `T` | `git -C agentic-online-shop log --oneline -4 3be7d84` | `3be7d84`, `7d8ddc7`, `dba80c1`, `e80f3b0` (primele patru commit-uri ale modelului) | ☐ |
-| 4 | `T` | `mvn -v` | `Apache Maven 3.9.…` și `Java version: 21.…` | ☐ |
-| 5 | `T/agentic-online-library/online-library-api` | `mvn test \| grep -E 'Tests run:\|BUILD'` | `Tests run: 0, Failures: 0, Errors: 0, Skipped: 0`, apoi `BUILD SUCCESS` | ☐ |
-| 6 | `T/agentic-online-school/online-school-api` | aceeași comandă | aceleași două rânduri | ☐ |
-| 7 | `T` | `grep -c '<' agentic-online-library/online-library-ops/.env agentic-online-school/online-school-ops/.env` | `:0` la amândouă (nicio valoare `<…>` rămasă) | ☐ |
-| 8 | `T` | `git -C agentic-online-library status --short; git -C agentic-online-school status --short` | nimic (`.env` e ignorat) | ☐ |
-
----
-
-## Pasul 2 — Skill-ul `spring-endpoint`, scos din model
-
-**De ce:** în `slot-mate`, la categorii, ai făcut drumul tabelă → entitate → repository → servicii command / query cu teste Mockito → controller → `GlobalExceptionHandler` → `@WebMvcTest`. Modelul are același drum, curat, în patru commit-uri, cu tabela dintr-o migrare Flyway; skill-ul îl face la fel în orice proiect.
-
-**Prompt** (sesiune nouă, din `T`):
-
-```
-In agentic-online-shop citeste commit-urile dba80c1, 7d8ddc7, 3be7d84 si
-d652ede (git -C agentic-online-shop show <hash>). Din ele scoate skill-ul
-.claude/skills/spring-endpoint/SKILL.md, in engleza, cu trei pasi, cate un
-commit pe pas, cu mesaje Conventional Commits ca in model:
-1. migrarea Flyway (urmatorul V<n> din db/migration, dupa tabelul din
-   documentul de structura al proiectului), entitatea si repository-ul;
-2. DTO-urile, mapper-ul, exceptiile, serviciile command si query, cu teste
-   unitare Mockito;
-3. controllerul, GlobalExceptionHandler cu ProblemDetail si testul
-   @WebMvcTest.
-Regula de migrare: o migrare deja aplicata pe o baza nu se editeaza, se
-adauga una noua. Lasa deoparte testele de integrare din 382220a: nu intra in
-skill. Skill-ul descrie procesul; pachetul radacina, comanda de build si
-documentele proiectului le ia din CLAUDE.md-ul proiectului. Fara cuvinte din
-domeniul magazinului. Sabloanele de cod in
-.claude/skills/spring-endpoint/templates/. Testele cu // Arrange, // Act,
-// Assert si assertThat pe valoarea obtinuta. description spune cand se
-foloseste. Nu scrie nimic in agentic-online-shop.
-```
-
-**Iese:** `T/.claude/skills/spring-endpoint/SKILL.md` și `T/.claude/skills/spring-endpoint/templates/`.
-
-**Gata când** (`T`; înainte de rândul 7 scrii în PR cele 3 reguli alese la rândul 6)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `T` | `ls .claude/skills/spring-endpoint` | `SKILL.md` și `templates` | ☐ |
-| 2 | `T` | `grep -rliE 'product\|price\|stock\|order' .claude/skills/spring-endpoint` | nimic | ☐ |
-| 3 | `T` | `grep -rliE 'testcontainers\|keycloak' .claude/skills/spring-endpoint` | nimic | ☐ |
-| 4 | `T` | `grep -rliE 'flyway\|db/migration' .claude/skills/spring-endpoint` | cel puțin `SKILL.md` | ☐ |
-| 5 | `T` | `grep -rl '// Arrange' .claude/skills/spring-endpoint/templates` | cel puțin un fișier | ☐ |
-| 6 | `T` | alegi 3 reguli din `SKILL.md`; pentru fiecare, `git -C agentic-online-shop show dba80c1 7d8ddc7 3be7d84 d652ede \| grep -n '<un cuvânt din regulă>'` | fiecare regulă are cel puțin un rând găsit în model | ☐ |
-| 7 | `T` | V1 | printre rânduri, `spring-endpoint` | ☐ |
-| 8 | `T` | V2 de 5 ori, cu `P="vreau un endpoint CRUD pentru Author in agentic-online-library"` | `Skill spring-endpoint` în cel puțin 4 din 5 (scrii cifra) | ☐ |
-| 9 | `T` | `git -C agentic-online-shop status --short` | nimic (modelul neatins) | ☐ |
-| 10 | `T` | `git fetch -q && git log origin/main --oneline -1 -- .claude/skills/spring-endpoint` | un rând: skill-ul e pe GitHub | ☐ |
-
----
-
-## Pasul 3 — Agentul `reviewer`, doar citire
-
-**De ce:** în `slot-mate`, runda 5 a găsit diferențe față de contract (`accesToken` în loc de `accessToken`, register fără `UserResponse`) și ramuri fără test. Un agent care doar citește le găsește înaintea review-ului; cine a scris codul nu-l validează.
-
-**Prompt** (sesiune nouă, din `T`):
-
-```
-Rescrie subagentul .claude/agents/reviewer.md, in engleza. Doar citeste:
-tools Read, Grep, Glob, fara Bash, Edit, Write. skills: spring-endpoint.
-Verificarile le scoate din agentic-online-shop: commit-urile dba80c1,
-7d8ddc7 si 3be7d84, plus online-shop-docs/openapi.yaml si api-contract.md.
-Intr-un proiect verifica: migrarea Flyway fata de tabelul ei din documentul
-de structura al proiectului; entitatea fata de migrare (coloane, tipuri,
-lungimi, unic, obligatoriu); controllerul fata de openapi.yaml (rute, coduri
-HTTP, campurile din cerere si raspuns); fiecare ramura a unui serviciu are un
-test. Numele documentelor le ia din CLAUDE.md-ul proiectului. Raportul: o
-lista "fisier:linie - problema - ce spune documentul". Nu repara nimic.
-description spune cand se foloseste.
-```
-
-**Iese:** `T/.claude/agents/reviewer.md` (îl înlocuiește pe cel vechi, care avea `Bash`).
-
-**Gata când** (`T`)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `T` | `grep -E '^(tools\|skills):' .claude/agents/reviewer.md` | `tools: Read, Grep, Glob` și `skills: spring-endpoint` (sau aceeași listă, pe rânduri) | ☐ |
-| 2 | `T` | `grep -ciE 'product\|price\|stock' .claude/agents/reviewer.md` | `0` | ☐ |
-| 3 | `T` | V3 cu `P="Foloseste agentul reviewer pe pachetul products din agentic-online-shop, fata de V1__create_products.sql si online-shop-docs/openapi.yaml"` | un rând `main:   Agent reviewer`; toate rândurile `agent:` sunt `Read`, `Grep` sau `Glob` | ☐ |
-| 4 | `T` | `git -C agentic-online-shop status --short` | nimic | ☐ |
-| 5 | `T` | `git fetch -q && git log origin/main --oneline -1 -- .claude/agents/reviewer.md` | un rând cu data de azi | ☐ |
-
----
-
-## Pasul 4 — Aplicat pe `agentic-online-library`: F1, `Book`
-
-**De ce:** proba că skill-ul și agentul merg pe alt proiect decât cel din care au ieșit, cu convențiile acelui proiect.
-
-Ce intră: F1 din `online-library-docs/FEATURES.md`, cu skill-ul (pașii 1–3), inclusiv `V1__create_books.sql`. Ce NU intră acum: testele de integrare (`mvn verify`), `Clock` și regula „`publishedYear` în viitor → 400” (vin cu lecțiile lor).
-
-Ordinea contează: API-ul îl pornești abia după ce `reviewer` nu mai găsește nimic (Prompt D). Din momentul în care `V1` s-a aplicat pe baza ta, nu se mai editează.
-
-Înainte de prompt: `git -C /c/mycode/agentic-projects/agentic-online-library switch -c feat/f1-books`. Scrii în PR cazurile tale de test (cel puțin 6, din regulile F1) și câte teste aștepți în total.
-
-**Prompt A** (harta proiectului, sesiune nouă, din `T`):
-
-```
-Scrie agentic-online-library/CLAUDE.md, in engleza, cel mult 30 de randuri,
-doar ce e adevarat azi: pachetul radacina ro.mycode.onlinelibrary; pachetele
-unui feature, ca in agentic-online-shop (acelasi stack); Maven cu mvn, nu
-mvnw, Java 21; schema doar prin Flyway (ddl-auto: validate), migrarile in
-src/main/resources/db/migration; portul API-ului si al MySQL-ului; documentele
-din online-library-docs (FEATURES.md, openapi.yaml, STRUCTURA_BD.md);
-commit-uri Conventional Commits in engleza. Testele de integrare nu se scriu
-inca: verificarea e mvn test si API-ul pornit pe baza de dezvoltare.
-Fa commit doar cu CLAUDE.md, pe ramura curenta.
-```
-
-**Prompt B** (aceeași sesiune; cazurile sunt ale tale):
-
-```
-In agentic-online-library, cu skill-ul spring-endpoint, fa F1 din
-online-library-docs/FEATURES.md, pasii 1-3 ai skill-ului, cate un commit pe
-pas. Lasa deoparte testele de integrare, Clock si regula cu publishedYear in
-viitor. Nu porni API-ul. Cazurile mele de test:
-<lipesti aici cazurile tale>
-Dupa fiecare pas ruleaza mvn test in online-library-api.
-```
-
-**Prompt C** (proba agentului; sesiune nouă, fără commit):
-
-```
-In agentic-online-library fa doua schimbari, fara commit: in V1__create_books.sql
-coloana title devine VARCHAR(50), entitatea ramane cum e; DELETE
-/api/books/{id} raspunde 200 cu cartea stearsa in corp.
-```
-
-apoi, sesiune nouă: `Foloseste agentul reviewer pe agentic-online-library.` La final: `git -C agentic-online-library restore .`
-
-**Prompt D** (sesiune nouă): `Foloseste agentul reviewer pe agentic-online-library.` Fiecare problemă din raport o verifici cu `sed -n '<linia>p' <fișier>`. Cele reale le repari prin Claude. Dacă regula încălcată ar fi adevărată și în `agentic-online-school`, o corectezi în skill (`T/.claude/skills/spring-endpoint/`), nu doar în cod; altfel, în `agentic-online-library/CLAUDE.md`.
-
-**Iese:** `T/agentic-online-library/CLAUDE.md`, `online-library-api/src/main/resources/db/migration/V1__create_books.sql` și pachetul `online-library-api/src/main/java/ro/mycode/onlinelibrary/books/`, cu testele lui, pe `feat/f1-books`.
-
-**Gata când** (`L` = `T/agentic-online-library/online-library-api`, `O` = `T/agentic-online-library/online-library-ops`)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `L` | `mvn test \| grep -E 'Tests run:\|BUILD'` | ultimul `Tests run: N, Failures: 0, Errors: 0, Skipped: 0`, cu `N` = numărul scris de tine în PR; apoi `BUILD SUCCESS` | ☐ |
-| 2 | `L` | `ls src/main/java/ro/mycode/onlinelibrary/books` | `controller`, `dto`, `exceptions`, `mapper`, `model`, `repository`, `service` | ☐ |
-| 3 | `L` | `ls src/main/resources/db/migration` | `V1__create_books.sql` | ☐ |
-| 4 | `L` | `grep -rn -e 'assertThat(expected' -e assertEquals -e assertTrue -e assertNotNull src/test` | nimic | ☐ |
-| 5 | `L` | `for f in $(find src/test -name '*Test.java'); do echo "$(grep -c -e '@Test' -e '@ParameterizedTest' $f) $(grep -c '// Act' $f) $f"; done` | pe fiecare rând, primele două numere egale | ☐ |
-| 6 | `T` | `git -C agentic-online-library log --oneline main..feat/f1-books` | 4 commit-uri: `CLAUDE.md`, apoi câte unul pe pașii 1, 2, 3 ai skill-ului; toate Conventional Commits, în engleză | ☐ |
-| 7 | după Prompt C | raportul `reviewer` | un rând cu `V1__create_books.sql` sau `Book.java` și `title` (50 față de 200); un rând cu `BookController.java:<linie>` și `DELETE` / `204` | ☐ |
-| 8 | `T` | `git -C agentic-online-library status --short` | nimic (proba scoasă cu `restore`) | ☐ |
-| 9 | după Prompt D | raportul `reviewer`, ultima rulare | nicio problemă rămasă; fiecare problemă de la rulările anterioare: verificată cu `sed -n`, reparată, iar unde era generală, corectată în skill | ☐ |
-| 10 | `O` | `docker compose up -d --wait` | ultima linie: `Container online-library-mysql-1 Healthy` | ☐ |
-| 11 | `L`, alt Git Bash | `export DB_PASSWORD=<DB_PASSWORD din .env> && mvn spring-boot:run` | în log, `Successfully applied 1 migration`, apoi `Started OnlineLibraryApiApplication`; îl lași pornit | ☐ |
-| 12 | oriunde | `API=http://localhost:8070; J='Content-Type: application/json'; B='{"isbn":"9780000000001","title":"Ion","publishedYear":1920,"totalCopies":3}'` (o dată, în același Git Bash cu rândurile 13–19) | nimic | ☐ |
-| 13 | oriunde | `curl -si -X POST $API/api/books -H "$J" -d "$B" \| grep -iE '^(HTTP\|location)'` | `HTTP/1.1 201` și `Location: /api/books/<id>`; notezi `<id>` | ☐ |
-| 14 | oriunde | `curl -s -X POST $API/api/books -H "$J" -d "$B" \| jq -r '.status, .detail'` | `409`, apoi `Book with ISBN '9780000000001' already exists` | ☐ |
-| 15 | oriunde | `curl -s -X POST $API/api/books -H "$J" -d '{"isbn":"123","title":"Ion","publishedYear":1920,"totalCopies":3}' \| jq -r '.status, .errors.isbn'` | `400`, apoi un mesaj (nu `null`) | ☐ |
-| 16 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/api/books -H "$J" -d '{"isbn":"9780000000002","title":"Ion","publishedYear":1920,"totalCopies":1}'` | `201` (titlul se poate repeta) | ☐ |
-| 17 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' $API/api/books/999999` | `404` | ☐ |
-| 18 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $API/api/books/<id>` | `204` | ☐ |
-| 19 | oriunde | `curl -s $API/actuator/health \| jq -r .status` | `UP` | ☐ |
-| 20 | `O` | `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" online_library -N -e "select version, success from flyway_schema_history"'` | `1	1` (plus avertismentul despre parolă) | ☐ |
-| 21 | `T` | `git fetch -q && git status -sb` | un singur rând: `## main...origin/main` | ☐ |
-| 22 | `T` | `git rev-parse --short HEAD` | un hash, `H`: îl scrii în PR (îl folosești la pasul 5) | ☐ |
-| 23 | `T` | `git -C agentic-online-library push -u origin feat/f1-books && gh pr create -R TomescuFlavius/agentic-online-library --head feat/f1-books --title "F1: books" --body "Pasii 1-4"` | URL-ul PR-ului | ☐ |
-
-**PR:** `agentic-online-library`, `feat/f1-books`: cazurile tale, numărul de teste așteptat, cifra de la pasul 2 rândul 8, `H` și output-ul rândurilor de la pașii 1–4.
-
----
-
-## Pasul 5 — Același set pe `agentic-online-school`, neschimbat
-
-**De ce:** dacă skill-ul și agentul merg și aici fără nicio schimbare, sunt generale; tot ce ține de proiect stă în `CLAUDE.md`-ul lui.
-
-Ce intră: F1 din `online-school-docs/FEATURES.md` (`Course`), cu `V1__create_courses.sql`, fără teste de integrare. Regula pasului: `spring-endpoint` și `reviewer` nu se schimbă. Dacă ceva trebuie schimbat în ele, te întorci la pasul 4: corectezi în trusă, refaci rândurile 1 și 9 de acolo, iei un `H` nou și reiei pasul 5. API-ul îl pornești, ca la pasul 4, abia după ultima rulare `reviewer`.
-
-Înainte de prompt: `git -C /c/mycode/agentic-projects/agentic-online-school switch -c feat/f1-courses`; cazurile tale de test (cel puțin 6, din regulile F1) și numărul total, în PR.
-
-**Prompt A:** același ca la pasul 4, cu `agentic-online-school`, `ro.mycode.onlineschool` și `online-school-docs`.
-
-**Prompt B:**
-
-```
-In agentic-online-school, cu skill-ul spring-endpoint, fa F1 din
-online-school-docs/FEATURES.md, pasii 1-3 ai skill-ului, cate un commit pe
-pas. Lasa deoparte testele de integrare. Nu porni API-ul. Cazurile mele de
-test:
-<lipesti aici cazurile tale>
-Dupa fiecare pas ruleaza mvn test in online-school-api.
-```
-
-**Prompt D** (sesiune nouă): `Foloseste agentul reviewer pe agentic-online-school.` Problemele reale le repari în codul școlii sau în `agentic-online-school/CLAUDE.md`, nu în skill.
-
-**Iese:** `T/agentic-online-school/CLAUDE.md`, `online-school-api/src/main/resources/db/migration/V1__create_courses.sql` și pachetul `online-school-api/src/main/java/ro/mycode/onlineschool/courses/`, cu testele lui, pe `feat/f1-courses`.
-
-**Gata când** (`C` = `T/agentic-online-school/online-school-api`, `O` = `T/agentic-online-school/online-school-ops`; `H` = hash-ul de la pasul 4, rândul 22)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `C` | `mvn test \| grep -E 'Tests run:\|BUILD'` | ultimul `Tests run: N, Failures: 0, Errors: 0, Skipped: 0`, cu `N` = numărul scris de tine; apoi `BUILD SUCCESS` | ☐ |
-| 2 | `C` | `ls src/main/java/ro/mycode/onlineschool/courses` | `controller`, `dto`, `exceptions`, `mapper`, `model`, `repository`, `service` | ☐ |
-| 3 | `C` | `ls src/main/resources/db/migration` | `V1__create_courses.sql` | ☐ |
-| 4 | `C` | rândurile 4–5 de la pasul 4, aici | aceleași rezultate | ☐ |
-| 5 | `T` | `git -C agentic-online-school log --oneline main..feat/f1-courses` | 4 commit-uri, ca la pasul 4, rândul 6 | ☐ |
-| 6 | după Prompt D | raportul `reviewer`, ultima rulare | nicio problemă rămasă | ☐ |
-| 7 | `O` | `docker compose up -d --wait` | ultima linie: `Container online-school-mysql-1 Healthy` | ☐ |
-| 8 | `C`, alt Git Bash | `export DB_PASSWORD=<DB_PASSWORD din .env> && mvn spring-boot:run` | în log, `Successfully applied 1 migration`, apoi `Started OnlineSchoolApiApplication`; îl lași pornit | ☐ |
-| 9 | oriunde | `API=http://localhost:8090; J='Content-Type: application/json'; CB='{"title":"Java F1","description":"d","price":100,"capacity":5}'` (o dată, în același Git Bash cu rândurile 10–15) | nimic | ☐ |
-| 10 | oriunde | `curl -si -X POST $API/api/courses -H "$J" -d "$CB" \| grep -iE '^(HTTP\|location)'` | `HTTP/1.1 201` și `Location: /api/courses/<id>`; notezi `<id>` | ☐ |
-| 11 | oriunde | `curl -s -X POST $API/api/courses -H "$J" -d "$CB" \| jq -r '.status, .detail'` | `409`, apoi `Course with title 'Java F1' already exists` | ☐ |
-| 12 | oriunde | `curl -s -X POST $API/api/courses -H "$J" -d '{"title":"x","price":1,"capacity":0}' \| jq -r '.status, .errors.capacity'` | `400`, apoi un mesaj (nu `null`) | ☐ |
-| 13 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' $API/api/courses/999999` | `404` | ☐ |
-| 14 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $API/api/courses/<id>` | `204` | ☐ |
-| 15 | oriunde | `curl -s $API/actuator/health \| jq -r .status` | `UP` | ☐ |
-| 16 | `O` | `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" online_school -N -e "select version, success from flyway_schema_history"'` | `1	1` (plus avertismentul despre parolă) | ☐ |
-| 17 | `T` | `git fetch -q && git log --oneline H..origin/main -- .claude/skills/spring-endpoint .claude/agents/reviewer.md` | nimic: skill-ul și agentul n-au fost atinse | ☐ |
-| 18 | `T` | `git -C agentic-online-school status --short` | nimic | ☐ |
-| 19 | `T` | `git -C agentic-online-school push -u origin feat/f1-courses && gh pr create -R TomescuFlavius/agentic-online-school --head feat/f1-courses --title "F1: courses" --body "Pasul 5"` | URL-ul PR-ului | ☐ |
-
-**PR:** `agentic-online-school`, `feat/f1-courses`: cazurile tale, numărul de teste, output-ul rândurilor 1–19 și tabelul „la fel / în plus / general?” (ce a trebuit spus în plus față de library și unde a ajuns: în `CLAUDE.md`-ul școlii sau nicăieri).
-
----
-
-## Pasul 6 — Skill-ul `spring-jwt-auth`, scos din model; `reviewer` învață securitatea
-
-**De ce:** în `slot-mate`, la F2, ai scris de mână drumul conturi → token `jjwt` → filtru → permisiuni, iar runda 5 a găsit ce lipsea (permisiunile, adminul, `accesToken`). Modelul are același drum, curat, în patru commit-uri; skill-ul îl face complet în orice proiect, iar `reviewer` primește regulile de securitate ca să prindă ce a prins runda 5.
-
-**Prompt A** (skill-ul; sesiune nouă, din `T`):
-
-```
-In agentic-online-shop citeste commit-urile deff11d, 6834631, 6a006ae si
-74f6ad7 (git -C agentic-online-shop show <hash>). Din ele scoate skill-ul
-.claude/skills/spring-jwt-auth/SKILL.md, in engleza, cu trei pasi, cate un
-commit pe pas, cu mesaje Conventional Commits ca in model:
-1. migrarea Flyway pentru users, entitatea User, rolurile, enum-ul de
-   permisiuni si harta rol -> permisiuni, repository-ul si GET /api/users/me;
-2. JwtService cu jjwt (HS256, secretul din variabila de mediu), filtrul JWT
-   creat in SecurityConfig care face autoritatile din claim-ul cu
-   permisiunile, config stateless, 401 si 403 ca ProblemDetail, contul de
-   admin creat la pornire din variabile de mediu, o singura data;
-3. register si login: parola cu BCrypt, acelasi 401 pentru email inexistent
-   si parola gresita, raspunsul de login cu accessToken.
-Testele: unitare cu Mockito si @WebMvcTest cu addFilters = false, ca in
-model. Din 74f6ad7 iei doar regula: testele pe rute protejate pornesc de la
-login real, niciodata @WithMockUser. Lasa deoparte CORS si testele pe
-Testcontainers. Rolurile, permisiunile, claim-urile tokenului, rutele
-publice si numele variabilelor de mediu le ia din documentele proiectului
-(numele lor in CLAUDE.md), nu le inventeaza. Fara valori implicite pentru
-secrete in application.yaml. Fara cuvinte din domeniul magazinului.
-Sabloanele in .claude/skills/spring-jwt-auth/templates/. Nu scrie nimic in
-agentic-online-shop.
-```
-
-**Prompt B** (regula nouă pentru `reviewer`, aceeași sesiune):
-
-```
-In .claude/agents/reviewer.md adauga verificarile de securitate, scoase din
-6834631 si 6a006ae din agentic-online-shop: fiecare sir din
-hasAuthority('...') exista in enum-ul de permisiuni; harta rol -> permisiuni
-e exact tabelul din documentele proiectului; rutele publice din
-SecurityConfig sunt exact cele din document; parola nu apare in raspunsuri
-sau in log; secretul JWT si parola adminului nu au valori implicite in
-application.yaml. Restul agentului ramane cum e; tot doar citire.
-```
-
-**Iese:** `T/.claude/skills/spring-jwt-auth/SKILL.md` + `templates/` și `T/.claude/agents/reviewer.md` cu regulile de securitate.
-
-**Gata când** (`T`)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `T` | `ls .claude/skills/spring-jwt-auth` | `SKILL.md` și `templates` | ☐ |
-| 2 | `T` | `grep -rliE 'product\|cart\|customer' .claude/skills/spring-jwt-auth` | nimic | ☐ |
-| 3 | `T` | `grep -rliE 'testcontainers\|keycloak\|cors' .claude/skills/spring-jwt-auth` | nimic | ☐ |
-| 4 | `T` | `grep -liE 'flyway' .claude/skills/spring-jwt-auth/SKILL.md; grep -liE 'bcrypt' .claude/skills/spring-jwt-auth/SKILL.md; grep -liE 'jjwt' .claude/skills/spring-jwt-auth/SKILL.md` | `SKILL.md` de trei ori | ☐ |
-| 5 | `T` | V1 | printre rânduri, `spring-jwt-auth` și `spring-endpoint` | ☐ |
-| 6 | `T` | V2 de 5 ori, cu `P="vreau conturi cu login si token JWT in agentic-online-library"` | `Skill spring-jwt-auth` în cel puțin 4 din 5 (scrii cifra) | ☐ |
-| 7 | `T` | `grep -c 'hasAuthority' .claude/agents/reviewer.md; grep -E '^tools:' .claude/agents/reviewer.md` | cel puțin `1`; `tools: Read, Grep, Glob` | ☐ |
-| 8 | `T` | `git -C agentic-online-shop status --short` | nimic | ☐ |
-| 9 | `T` | `git fetch -q && git log origin/main --oneline -1 -- .claude/skills/spring-jwt-auth .claude/agents/reviewer.md` | un rând cu data de azi | ☐ |
-
----
-
-## Pasul 7 — Aplicat pe `agentic-online-library`: F3a, conturi și token
-
-**De ce:** proba că `spring-jwt-auth` merge pe alt proiect decât cel din care a ieșit, cu rolurile și permisiunile lui (`MEMBER`, `LIBRARIAN`), luate din `api-contract.md`.
-
-Ce intră: F3a din `online-library-docs/FEATURES.md`, peste F1 de la pasul 4, cu `V3__create_users.sql`. Ce NU intră acum: F2 (autorii: vine mai târziu, cu lecția lui), testele de integrare și rândurile din FEATURES care cer autori. Fiindcă `V3` vine înaintea lui `V2`, la F2 baza de dezvoltare se resetează o dată (`docker compose down -v`).
-
-Înainte de prompt: PR-ul `feat/f1-books` îmbinat, apoi `git -C /c/mycode/agentic-projects/agentic-online-library switch main && git -C /c/mycode/agentic-projects/agentic-online-library pull && git -C /c/mycode/agentic-projects/agentic-online-library switch -c feat/f3a-auth`. Scrii în PR cazurile tale de test (cel puțin 6, din regulile F3a) și câte teste aștepți în total.
-
-**Prompt A** (sesiune nouă, din `T`):
-
-```
-In agentic-online-library/CLAUDE.md adauga: rolurile, permisiunile si
-rutele publice sunt in online-library-docs/api-contract.md (sectiunile
-Autentificare si Ruta -> permisiune -> roluri); variabilele de mediu
-JWT_SECRET, ADMIN_EMAIL si ADMIN_PASSWORD, fara valori implicite. Fa commit
-doar cu CLAUDE.md.
-```
-
-**Prompt B** (aceeași sesiune; cazurile sunt ale tale):
-
-```
-In agentic-online-library, cu skill-ul spring-jwt-auth, fa F3a din
-online-library-docs/FEATURES.md, pasii 1-3 ai skill-ului, cate un commit pe
-pas. Lasa deoparte testele de integrare si tot ce tine de autori (F2 vine
-mai tarziu). Nu porni API-ul. Cazurile mele de test:
-<lipesti aici cazurile tale>
-Dupa fiecare pas ruleaza mvn test in online-library-api.
-```
-
-**Prompt C** (proba agentului; sesiune nouă, fără commit):
-
-```
-In agentic-online-library fa doua schimbari, fara commit: scoate
-@PreAuthorize de pe POST /api/books; in application.yaml da lui JWT_SECRET
-o valoare implicita.
-```
-
-apoi, sesiune nouă: `Foloseste agentul reviewer pe agentic-online-library.` La final: `git -C agentic-online-library restore .`
-
-**Prompt D** (sesiune nouă): `Foloseste agentul reviewer pe agentic-online-library.` Fiecare problemă o verifici cu `sed -n '<linia>p' <fișier>`; cele reale le repari prin Claude. Dacă regula încălcată ar fi adevărată și în `agentic-online-school`, o corectezi în skill (`T/.claude/skills/spring-jwt-auth/`) sau în `reviewer`, nu doar în cod.
-
-**Iese:** în `agentic-online-library`, pe `feat/f3a-auth`: `CLAUDE.md` completat, `online-library-api/src/main/resources/db/migration/V3__create_users.sql`, pachetele `auth`, `security`, `users` din `online-library-api/src/main/java/ro/mycode/onlinelibrary/`, cu testele lor.
-
-Pentru rândurile 13–23, o dată, în același Git Bash (alt terminal decât cel cu `mvn spring-boot:run`):
-
-```
-API=http://localhost:8070; J='Content-Type: application/json'
-ADMIN_EMAIL=librarian@library.test; ADMIN_PASSWORD='<aceeași parolă ca la rândul 12>'
-B='{"isbn":"9780000000003","title":"Ion","publishedYear":1920,"totalCopies":3}'
-token() { curl -s -X POST $API/api/auth/login -H "$J" -d "{\"email\":\"$1\",\"password\":\"$2\"}" | jq -r .accessToken; }
-```
-
-**Gata când** (`L` = `T/agentic-online-library/online-library-api`, `O` = `T/agentic-online-library/online-library-ops`)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `L` | `mvn test \| grep -E 'Tests run:\|BUILD'` | ultimul `Tests run: N, Failures: 0, Errors: 0, Skipped: 0`, cu `N` = numărul scris de tine; apoi `BUILD SUCCESS` | ☐ |
-| 2 | `L` | `ls src/main/java/ro/mycode/onlinelibrary` | printre ele `auth`, `books`, `security`, `users` | ☐ |
-| 3 | `L` | `ls src/main/resources/db/migration` | `V1__create_books.sql` și `V3__create_users.sql` | ☐ |
-| 4 | `L` | `grep -oE '\b[A-Z]+(_[A-Z]+)+\b' $(find src/main -name Permission.java) \| sort -u \| wc -l` | `6` (cele din `api-contract.md`) | ☐ |
-| 5 | `L` | `grep -nE 'JWT_SECRET:\|ADMIN_EMAIL:\|ADMIN_PASSWORD:' src/main/resources/application.yaml` | nimic (fără valori implicite) | ☐ |
-| 6 | `L` | `grep -rl WithMockUser src/test; grep -rL 'addFilters = false' $(grep -rl '@WebMvcTest' src/test)` | nimic | ☐ |
-| 7 | `T` | `git -C agentic-online-library log --oneline main..feat/f3a-auth` | 4 commit-uri: `CLAUDE.md`, apoi câte unul pe pașii 1, 2, 3 ai skill-ului; Conventional Commits, în engleză | ☐ |
-| 8 | după Prompt C | raportul `reviewer` | un rând cu `BookController.java:<linie>` (fără `hasAuthority`) și unul cu `application.yaml:<linie>` (`JWT_SECRET` cu valoare implicită) | ☐ |
-| 9 | `T` | `git -C agentic-online-library status --short` | nimic | ☐ |
-| 10 | după Prompt D | raportul `reviewer`, ultima rulare | nicio problemă rămasă | ☐ |
-| 11 | `O` | `docker compose up -d --wait` | ultima linie: `Container online-library-mysql-1 Healthy` | ☐ |
-| 12 | `L`, alt Git Bash | `export DB_PASSWORD=<din .env> JWT_SECRET=<cel puțin 32 de caractere> ADMIN_EMAIL=librarian@library.test ADMIN_PASSWORD=<parola ta> && mvn spring-boot:run` | în log, `Successfully applied 1 migration`, apoi `Started OnlineLibraryApiApplication`; îl lași pornit | ☐ |
-| 13 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/api/auth/register -H "$J" -d '{"email":"member@library.test","password":"password123","fullName":"Membru Test"}'` | `201`; a doua oară, `409` | ☐ |
-| 14 | oriunde | `curl -s -X POST $API/api/auth/login -H "$J" -d '{"email":"member@library.test","password":"password123"}' \| jq -r '.accessToken[0:3], .expiresIn'` | `eyJ`, apoi `900` | ☐ |
-| 15 | oriunde | `curl -s -X POST $API/api/auth/login -H "$J" -d '{"email":"member@library.test","password":"gresit123"}' \| jq -r '.status, .detail'` | `401`, apoi `Invalid email or password` | ☐ |
-| 16 | oriunde | `MEMBER=$(token member@library.test password123); LIB=$(token $ADMIN_EMAIL $ADMIN_PASSWORD); echo ${MEMBER:0:3} ${LIB:0:3}` | `eyJ eyJ` | ☐ |
-| 17 | oriunde | `curl -s -H "Authorization: Bearer $MEMBER" $API/api/users/me \| jq -c '.authorities\|sort'`, apoi la fel cu `$LIB` | `["LOAN_CREATE","LOAN_READ_OWN"]`, apoi `["AUTHOR_WRITE","BOOK_WRITE","LOAN_MANAGE","LOAN_READ_ALL"]` | ☐ |
-| 18 | browser | `echo $MEMBER` și `echo $LIB`, fiecare lipit pe https://jwt.io → Payload | `permissions` = aceleași liste ca la rândul 17 | ☐ |
-| 19 | oriunde | `curl -s -i -X POST $API/api/books -H "$J" -d "$B" \| grep -iE '^(HTTP\|content-type)'` | `401` și `application/problem+json` | ☐ |
-| 20 | oriunde | aceeași comandă cu `-H "Authorization: Bearer $MEMBER"` | `403` și `application/problem+json` | ☐ |
-| 21 | oriunde | aceeași comandă cu `-H "Authorization: Bearer $LIB"` | `201` | ☐ |
-| 22 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' $API/api/books` | `200` (citirea rămâne publică) | ☐ |
-| 23 | `O`, după Ctrl+C și încă o pornire (rândul 12) | `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" online_library -N -e "select count(*) from users where role=\"LIBRARIAN\""'` | `1` (plus avertismentul despre parolă): adminul nu se dublează | ☐ |
-| 24 | `T` | `git fetch -q && git status -sb && git rev-parse --short HEAD` | `## main...origin/main`, apoi un hash, `H2`: îl scrii în PR | ☐ |
-| 25 | `T` | `git -C agentic-online-library push -u origin feat/f3a-auth && gh pr create -R TomescuFlavius/agentic-online-library --head feat/f3a-auth --title "F3a: accounts and JWT" --body "Pasii 6-7"` | URL-ul PR-ului | ☐ |
-
-**PR:** `agentic-online-library`, `feat/f3a-auth`: cazurile tale, numărul de teste, cifra de la pasul 6 rândul 6, `H2` și output-ul rândurilor de la pașii 6–7.
-
----
-
-## Pasul 8 — `spring-jwt-auth` pe `agentic-online-school`, neschimbat
-
-**De ce:** dacă skill-ul și `reviewer` merg și aici fără nicio schimbare, cu alte roluri (`STUDENT`, `TEACHER`, `ADMIN`) și cu rolul ales la înregistrare, sunt generale.
-
-Ce intră: F3a din `online-school-docs/FEATURES.md`, peste F1 de la pasul 5, cu `V3__create_users.sql`; aceleași limite ca la pasul 7 (fără F2, fără teste de integrare; la F2 baza de dezvoltare se resetează o dată). Regula pasului: `spring-jwt-auth` și `reviewer` nu se schimbă; dacă trebuie, te întorci la pasul 7, corectezi în trusă, refaci rândurile 1 și 10 de acolo, iei un `H2` nou și reiei pasul 8.
-
-Înainte de prompt: PR-ul `feat/f1-courses` îmbinat, apoi, în `agentic-online-school`, `main` la zi și `git switch -c feat/f3a-auth`; cazurile tale de test (cel puțin 6) și numărul total, în PR.
-
-**Prompt A și Prompt B:** aceleași ca la pasul 7, cu `agentic-online-school`, `online-school-docs`, `online-school-api` și „tot ce ține de profesori (F2 vine mai târziu)” în loc de autori.
-
-**Prompt D** (sesiune nouă): `Foloseste agentul reviewer pe agentic-online-school.` Problemele reale le repari în codul școlii sau în `agentic-online-school/CLAUDE.md`, nu în skill sau în agent.
-
-**Iese:** în `agentic-online-school`, pe `feat/f3a-auth`: `CLAUDE.md` completat, `V3__create_users.sql`, pachetele `auth`, `security`, `users` din `online-school-api/src/main/java/ro/mycode/onlineschool/`, cu testele lor.
-
-Pentru rândurile 9–20, o dată, în același Git Bash (alt terminal decât cel cu `mvn spring-boot:run`):
-
-```
-API=http://localhost:8090; J='Content-Type: application/json'
-ADMIN_EMAIL=admin@school.test; ADMIN_PASSWORD='<aceeași parolă ca la rândul 8>'
-CB='{"title":"Spring F3a","description":"d","price":100,"capacity":5}'
-token() { curl -s -X POST $API/api/auth/login -H "$J" -d "{\"email\":\"$1\",\"password\":\"$2\"}" | jq -r .accessToken; }
-reg() { curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/api/auth/register -H "$J" -d "{\"email\":\"$1\",\"password\":\"password123\",\"fullName\":\"$2\",\"role\":\"$3\"}"; }
-```
-
-**Gata când** (`C` = `T/agentic-online-school/online-school-api`, `O` = `T/agentic-online-school/online-school-ops`; `H2` = hash-ul de la pasul 7, rândul 24)
-
-| # | Unde | Comandă | Trebuie să vezi | ☐ |
-|---|---|---|---|---|
-| 1 | `C` | `mvn test \| grep -E 'Tests run:\|BUILD'` | ultimul `Tests run: N, Failures: 0, Errors: 0, Skipped: 0`, cu `N` = numărul scris de tine; apoi `BUILD SUCCESS` | ☐ |
-| 2 | `C` | `ls src/main/resources/db/migration` | `V1__create_courses.sql` și `V3__create_users.sql` | ☐ |
-| 3 | `C` | `grep -oE '\b[A-Z]+(_[A-Z]+)+\b' $(find src/main -name Permission.java) \| sort -u \| wc -l` | `8` (cele din `api-contract.md`) | ☐ |
-| 4 | `C` | rândurile 5–6 de la pasul 7, aici | aceleași rezultate | ☐ |
-| 5 | `T` | `git -C agentic-online-school log --oneline main..feat/f3a-auth` | 4 commit-uri, ca la pasul 7, rândul 7 | ☐ |
-| 6 | după Prompt D | raportul `reviewer`, ultima rulare | nicio problemă rămasă | ☐ |
-| 7 | `O` | `docker compose up -d --wait` | ultima linie: `Container online-school-mysql-1 Healthy` | ☐ |
-| 8 | `C`, alt Git Bash | `export DB_PASSWORD=<din .env> JWT_SECRET=<cel puțin 32 de caractere> ADMIN_EMAIL=admin@school.test ADMIN_PASSWORD=<parola ta> && mvn spring-boot:run` | `Successfully applied 1 migration`, apoi `Started OnlineSchoolApiApplication` | ☐ |
-| 9 | oriunde | `reg student@school.test "Cursant Unu" STUDENT; reg prof@school.test "Prof Unu" TEACHER; reg x@school.test "X" ADMIN` | `201`, `201`, `400` | ☐ |
-| 10 | oriunde | `curl -s -X POST $API/api/auth/login -H "$J" -d '{"email":"student@school.test","password":"password123"}' \| jq -r '.accessToken[0:3], .expiresIn'` | `eyJ`, apoi `900` | ☐ |
-| 11 | oriunde | `STUDENT=$(token student@school.test password123); TEACHER=$(token prof@school.test password123); ADMIN=$(token $ADMIN_EMAIL $ADMIN_PASSWORD); echo ${STUDENT:0:3} ${TEACHER:0:3} ${ADMIN:0:3}` | `eyJ eyJ eyJ` | ☐ |
-| 12 | oriunde | `for t in $STUDENT $TEACHER $ADMIN; do curl -s -H "Authorization: Bearer $t" $API/api/users/me \| jq -c '.authorities\|sort'; done` | `["ENROLLMENT_CREATE","ENROLLMENT_READ_OWN"]`, apoi `["COURSE_WRITE_OWN","ENROLLMENT_COMPLETE_TEACHING","ENROLLMENT_READ_TEACHING"]`, apoi `["COURSE_WRITE","ENROLLMENT_READ_ALL","TEACHER_WRITE"]` | ☐ |
-| 13 | browser | fiecare token pe https://jwt.io → Payload | `permissions` = aceleași liste ca la rândul 12 | ☐ |
-| 14 | oriunde | `curl -s -i -X POST $API/api/courses -H "$J" -d "$CB" \| grep -iE '^(HTTP\|content-type)'` | `401` și `application/problem+json` | ☐ |
-| 15 | oriunde | aceeași comandă cu `-H "Authorization: Bearer $STUDENT"`, apoi cu `$TEACHER` | `403`, apoi `403` | ☐ |
-| 16 | oriunde | aceeași comandă cu `-H "Authorization: Bearer $ADMIN"` | `201` | ☐ |
-| 17 | oriunde | `curl -s -o /dev/null -w '%{http_code}\n' $API/api/courses` | `200` | ☐ |
-| 18 | `O`, după Ctrl+C și încă o pornire (rândul 8) | `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" online_school -N -e "select count(*) from users where role=\"ADMIN\""'` | `1` | ☐ |
-| 19 | `T` | `git fetch -q && git log --oneline H2..origin/main -- .claude/skills/spring-jwt-auth .claude/agents/reviewer.md` | nimic: skill-ul și agentul n-au fost atinse | ☐ |
-| 20 | `T` | `git -C agentic-online-school push -u origin feat/f3a-auth && gh pr create -R TomescuFlavius/agentic-online-school --head feat/f3a-auth --title "F3a: accounts and JWT" --body "Pasul 8"` | URL-ul PR-ului | ☐ |
-
-**PR:** `agentic-online-school`, `feat/f3a-auth`: cazurile tale, numărul de teste, output-ul rândurilor 1–20 și tabelul „la fel / în plus / general?”.
-
----
-
-Fișa se completează săptămânal, după lecțiile făcute.
+Iei ce ai învățat (Spring Boot, JPA, `ProblemDetail`, securitate cu JWT și filtrul tău, teste Mockito și `@WebMvcTest`, Docker, compose, Docker Hub, nginx) și îl transformi în unelte AI în trusă (`agentic-toolkit`). Fiecare unealtă o scoți din exemplul cel mai bun: `agentic-online-shop` (modelul) sau codul tău (`slot-mate`, lecțiile `nginx` și `dev-ops-initiere`). Nu scrii cod de mână: i-l ceri lui Claude.
+
+Fiecare pas are trei părți. **Scoate** creează sau repară unealta în trusă. **Aplicarea 1** o folosește în `agentic-online-school`. **Aplicarea 2** o folosește în `agentic-online-library`, într-o sesiune nouă, doar cu promptul de un rând. În prompturi, `online-school` și `online-library` sunt folderele `agentic-online-school/` și `agentic-online-library/` din `C:\mycode\agentic-projects`. Bifele sunt „Gata când”; output-ul îl lipești în PR, iar ultimul rând din PR e exact „Toate bifele pasului: bifate.”. Bifezi o aplicare doar dacă diff-ul ei nu e gol. Dacă la Aplicarea 2 a trebuit să-i explici ceva în plus, repari unealta și reiei Aplicarea 2. Unealta ia convențiile proiectului (pachetul pe feature, porturile, numele permisiunilor) din `CLAUDE.md` și din docs-urile lui; nu le scrie în ea. Ordinea feature-urilor: F1 → F3a → O → F2 → F3b → F4 (library n-are F3b: e inclus în F3a).
+
+Lucrezi pe Windows, în Git Bash, din `C:\mycode\agentic-projects` (`/c/mycode/agentic-projects`): Claude pornește de aici, deci hook-urile trusei merg în toate proiectele. `mvn` (nu `./mvnw`), pe Java 21; `python` (nu `python3`). Docker Desktop pornit înainte de pașii cu compose. API-ul îl pornești cu `mvn spring-boot:run` într-un terminal separat și îl oprești cu Ctrl+C. În Git Bash, la `docker compose exec … /o/cale` pui `MSYS_NO_PATHCONV=1` în față; dacă `docker login` nu cere parola, îl rulezi cu `winpty docker login`.
+
+Ramurile: fiecare pas pornește din `main` actualizat; în trusă pe `feat/<unealtă>`, în proiect pe ramura feature-ului (`feat/f1-courses`, `feat/f3a-accounts`, `feat/o-stack`, `feat/f2-teachers`; library: `feat/f1-books`, `feat/f2-authors`…). Un PR pe pas, în fiecare repo atins; îl îmbini tu în `main` după ce bifele trec, înainte de pasul următor. Pașii aceluiași feature (de ex. 11–14, F3a) continuă pe aceeași ramură, după `git pull`. Mesajele de commit au mereu scope: `feat(courses): …`, `chore(start): …`, `docs(claude): …`.
+
+Local: după pasul 1, MySQL din `*-api/docker-compose.yaml` (`docker compose up -d --wait`), apoi `export DB_PASSWORD=school` (library: `library`) și `mvn spring-boot:run`; de la F3a exporți și `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, iar în terminalul de comenzi aceleași `ADMIN_EMAIL`, `ADMIN_PASSWORD` plus `PW`. API-ul în container: `docker compose up -d --build --wait` în `*-client`. Pe server: doar `*-ops/docker-compose.yaml`. Testele: `mvn test` (unit cu Mockito și `@WebMvcTest`). `$API`, `J`, `code`, `H`, `token`, `reg` și conturile de test vin din „setup comun” din `FEATURES.md`; îl încarci întâi în terminal.
+
+Sursele: modelul cu `git -C agentic-online-shop show <sha>`. `slot-mate` cu `git -C slot-mate show <sha>`: commit-urile stau pe `feat/implement-feature-1`. Lecțiile, în clonele lor: `TomescuFlavius/nginx` și `TomescuFlavius/dev-ops-initiere` (`git -C <clona> show <sha>`). Trusa cu `git show <sha>`.
+
+Hook-urile (pașii 23–27): stau în `.claude/hooks/<nume>.py`; în `.claude/settings.json` comanda e `python "$CLAUDE_PROJECT_DIR/.claude/hooks/<nume>.py"`. Pe stdin primesc JSON: `tool_name`, `tool_input` (`file_path`, `content`, `new_string`, `edits[]`, `command`) și `cwd`; la Stop și `stop_hook_active`. JSON stricat → ieșire 2, la toate. Mesajele merg pe stderr, doar ASCII (consola Windows e cp1252). School și library sunt repo-uri separate în trusă: orice `git status`, `git ls-tree` sau ramură se citește cu `git -C <folderul proiectului>`.
+
+**Înainte de pasul 1, o dată:**
+- [ ] trusa reclonată: redenumești `C:\mycode\agentic-projects` în `agentic-projects-old`, apoi în Git Bash `git clone git@github.com:TomescuFlavius/agentic-toolkit.git /c/mycode/agentic-projects`, iar înăuntru `git clone -b feat/implement-feature-1 git@github.com:TomescuFlavius/slot-mate.git slot-mate` și `git clone git@github.com:TomescuFlavius/agentic-online-<x>.git` pentru `<x>` = `shop`, `school`, `library`; `git status` în trusă e curat (lista albă din `.gitignore` le ține afară);
+- [ ] pe ramura `chore/start`, cu PR, promptul: „Scoate hook-ul Stop din .claude/settings.json, șterge scripts/sync.ps1, scripts/install.ps1 și skill-ul example-skill, pune în settings.json "attribution": {"commit": "", "pr": ""} și salvează settings.json, CLAUDE.md și .gitignore UTF-8 fără BOM. Comite cu chore(start): remove auto-sync hook and turn off attribution.” Până la pasul 23 `settings.json` rămâne fără `hooks`; `head -c3 .claude/settings.json | od -c` nu începe cu `357 273 277` (BOM-ul de acum), iar `git log -1 --format=%B` nu are `Co-Authored-By`;
+- [ ] docs-urile noi din school și library sunt deja pe `main` (le-a împins profesorul): `git pull` în ambele; apoi promptul: „Scrie CLAUDE.md în agentic-online-school după PLAN.md: Java 21, mvn, Flyway, teste unit + @WebMvcTest cu mvn test, MySQL local din online-school-api, ordinea F1 → F3a → O → F2 → F3b → F4, 8190 = nginx de la O, pachetele pe feature ro/mycode/onlineschool/{courses,teachers,users,enrollments,system}; comite cu docs(claude): add CLAUDE.md pe ramura docs/claude.” La library la fel, cu `ro/mycode/onlinelibrary/{books,authors,users,loans,system}`, 8170 și fără F3b; câte un PR în fiecare;
+- [ ] `jq` instalat (Git Bash nu îl are, iar „Gata când” din docs îl folosește): `winget install jqlang.jq`, apoi într-un Git Bash nou `jq --version` răspunde;
+- [ ] `mvn -v` arată Java 21, iar `python --version` răspunde.
+
+## Pasul 1 — skill `compose-local`
+Ai scris deja compose-ul local doar cu MySQL în `slot-mate` (`slot-mate-api/docker-compose-local.yaml`, `b462087`) și câte unul per proiect în `dev-ops-initiere` (`0587a59`), dar cu `root/root` și portul 6666 deschis pe toate interfețele. Scoți din ele, pentru că e tiparul tău, cu greșelile reparate.
+**Scoate:** „Scrie skill-ul compose-local după b462087 din slot-mate și 0587a59 din dev-ops-initiere: *-api/docker-compose.yaml = doar mysql pe 127.0.0.1, utilizatorul și baza din application.yaml, healthcheck, volumul mysql-data; *-client/docker-compose.yaml = mysql + api (build: ../*-api) pe 127.0.0.1, api pornit după mysql healthy, DB_URL pe numele serviciului mysql și portul 3306 din rețea. Porturile din docs; parolele locale doar ${VAR:-valoare}: DB_PASSWORD = school / library, DB_ROOT_PASSWORD = root, trecut în MYSQL_ROOT_PASSWORD; healthcheck-ul pe TCP, mysqladmin ping -h 127.0.0.1 (cu localhost trece încă din init și API-ul cade cu Communications link failure); orice port publicat doar pe 127.0.0.1.”
+**Aplicarea 1 (school):** „Folosește compose-local în online-school: MySQL pe 3307, API pe 8090.”
+**Aplicarea 2 (library):** „Folosește compose-local în online-library.”
+- [ ] `docker compose up -d --wait` în `online-school-api`, `export DB_PASSWORD=school`, `mvn spring-boot:run`, apoi `curl -s localhost:8090/actuator/health` conține `"status":"UP"`; apoi, cu API-ul oprit, `docker compose up -d --build --wait` în `online-school-client` și repeți același `curl` câteva secunde, până apare `UP` (`api` n-are healthcheck până la pasul 15) (library: `library`, 3308, 8070); `docker compose down` după;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 2 — skill `flyway-migration`
+În `slot-mate` schema o face Hibernate (`ddl-auto: update`, `51a0940`), deci o coloană schimbată nu ajunge în bază. **Nou: Flyway.** Schema o scrii tu, în fișiere `V<n>__<ce>.sql`, iar Hibernate doar o verifică (`ddl-auto: validate`). Scoți din shop (`dba80c1`: `V1__create_products.sql` în același commit cu entitatea; `af120a9`: categoriile intră ca `V2` nou, `V1` nu se atinge).
+**Scoate:** „Scrie skill-ul flyway-migration după dba80c1 și af120a9 din agentic-online-shop: următorul număr din STRUCTURA_BD.md, tipurile de acolo și constrângerile cu nume ca în dba80c1 (pk_<tabel>, uk_<tabel>_<coloană>); entitatea se potrivește cu ddl-auto: validate: TEXT și CHAR(13) prin columnDefinition, SMALLINT → Short, DATETIME(6) → Instant; în același commit migrarea, entitatea și repository-ul; o migrare comisă nu se editează și nu se șterge; verificarea = API-ul pornit pe baza de dezvoltare, nu doar mvn test.”
+**Aplicarea 1 (school):** „Folosește flyway-migration pentru V1__create_courses.sql din F1 în online-school: Course și repository.”
+**Aplicarea 2 (library):** „Folosește flyway-migration pentru V1__create_books.sql din F1 în online-library.”
+- [ ] `mvn spring-boot:run` pornește, iar în `online-school-api` `docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" online_school -e "select version, success from flyway_schema_history"'` arată `1` cu `success = 1` (library: `online_library`);
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 3 — skill `spring-endpoint`
+Ai scris deja F1 întreg în `slot-mate` (`fe42b0b`, apoi `b08628d`: controller, DTO `record`, mapper static, command / query service) și l-ai pus în skill-ul `slotmate-endpoint` (`b5800d6`), dar legat de Gradle și de `category`; iar în F1 ai mutat `POST` pe `/add` și ai dat 404 pe listă goală. Pornești de la skill-ul tău și iei din shop (`7d8ddc7`, `3be7d84`) ordinea în care contractul bate obiceiul.
+**Scoate:** „Redenumește cu git mv slotmate-endpoint în spring-endpoint și generalizează-l după 7d8ddc7 și 3be7d84 din agentic-online-shop: rutele și codurile exact din FEATURES.md și openapi.yaml; POST → 201 + Location, DELETE → 204, @Valid pe cerere, listă goală → 200 [], lista sortată după titlu; paginarea din openapi.yaml se ignoră până la F2; excepțiile de bază NotFoundException, ConflictException, BadRequestException în system/exceptions; regulile cu data (de ex. publishedYear ≤ anul curent) doar prin bean-ul Clock din ClockConfig; după flyway-migration, servicii command / query + Impl, apoi controller; un commit pe strat, cu scope-ul feature-ului; build-ul și pachetul din CLAUDE.md, nu din skill.”
+**Aplicarea 1 (school):** „Folosește spring-endpoint pentru F1 Course în online-school.”
+**Aplicarea 2 (library):** „Folosește spring-endpoint pentru F1 Book în online-library.”
+- [ ] cu setup-ul comun și `C='{"title":"Java F1","description":"d","price":100,"capacity":5}'`, `curl -si -X POST $API/api/courses -H "$J" -d "$C" | grep -iE '^(HTTP|location)'` dă `201` și `location`, iar pe o bază goală `curl -s $API/api/courses` dă `[]`; la library, pe 8070, `/api/books` cu `-d '{"isbn":"9780132350884","title":"Clean Code","publishedYear":2008,"totalCopies":3}'`;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 4 — skill `spring-error-handling`
+Ai scris deja `GlobalExceptionHandler` cu `ProblemDetail` în `slot-mate` (`e2d3ca0` 404 și 409, `b462087` validarea), dar parțial: răspunsurile de auth nu sunt cele din contract (r5 B6). Scoți din shop (`3be7d84`, `d652ede`), pentru că acolo toate erorile au aceeași formă.
+**Scoate:** „Scrie skill-ul spring-error-handling după 3be7d84 și d652ede din agentic-online-shop și e2d3ca0, b462087 din slot-mate: system/GlobalExceptionHandler extends ResponseEntityExceptionHandler; excepțiile de domeniu extind NotFoundException / ConflictException → 404 / 409; validarea → 400 cu errors pe câmp; parametri greșiți → 400 curat; mesajele exact din FEATURES.md, în engleză.”
+**Aplicarea 1 (school):** „Folosește spring-error-handling pe F1 în online-school.”
+**Aplicarea 2 (library):** „Folosește spring-error-handling pe F1 în online-library.”
+- [ ] același `POST` a doua oară dă `409` cu `detail` `Course with title 'Java F1' already exists`, `code $API/api/courses/999999` dă `404`, iar `{"title":"x","price":1,"capacity":0}` dă `400` cu `errors.capacity`; la library același `POST` dă `409` cu `Book with ISBN '9780132350884' already exists`, `/api/books/999999` dă `404`, iar `{"isbn":"123","title":"x","publishedYear":2020,"totalCopies":1}` dă `400` cu `errors.isbn`;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 5 — skill `spring-unit-tests`
+Ai scris deja teste Mockito pe service-uri în `slot-mate` (`b462087`, cu Arrange / Act / Assert), dar înainte (`b08628d`, `6288de9`) cu `assertThat` inversat și fără AAA; stratul 1 din `slotmate-tests` (`b5800d6`) le descrie. Scoți din ele, plus shop `7d8ddc7`.
+**Scoate:** „Scrie skill-ul spring-unit-tests după stratul 1 din slotmate-tests (b5800d6), b462087 din slot-mate și 7d8ddc7 din agentic-online-shop: @ExtendWith(MockitoExtension.class), @Mock pe repository, @InjectMocks pe Impl; // Arrange // Act // Assert în fiecare test (// Act + Assert pe un rând, cu assertThatThrownBy, e permis); assertThat(actual).isEqualTo(expected), nu invers; datele de test dintr-o clasă <Entitate>Fixtures, ca ProductFixtures din shop; un Clock se dă cu @Spy lângă @InjectMocks; caz normal, listă goală, not found, conflict; testul în pachetul clasei; testele proiectului sunt doar unit + @WebMvcTest, deci testele *IT din starter, clasa lor de configurare și dependențele lor de containere din pom.xml se șterg; rulezi mvn test.”
+**Aplicarea 1 (school):** „Folosește spring-unit-tests pe CourseCommandServiceImpl și CourseQueryServiceImpl din online-school.”
+**Aplicarea 2 (library):** „Folosește spring-unit-tests pe service-urile Book din online-library.”
+- [ ] din `agentic-online-school`, `grep -L '// Arrange' $(grep -rl 'void .*()' --include='*Test.java' online-school-api/src/test)` nu întoarce nimic, `find online-school-api/src/test -name '*IT.java'` și `grep -ci containers online-school-api/pom.xml` dau gol / `0`, iar `mvn test` dă `Failures: 0`, cu mai multe teste decât înainte, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 6 — skill `spring-webmvc-tests`
+Ai extins deja `CategoryControllerTest` în `slot-mate` (`@WebMvcTest` + `@MockitoBean`, `c214baf`, apoi testele tale în `b08628d` și `b462087`), dar în `51a0940` filtrul tău `@Component` a intrat în testul de controller și 14 din 20 au picat (r5 B1). Pornești de la stratul 2 din `slotmate-tests` (`b5800d6`).
+**Scoate:** „Scrie skill-ul spring-webmvc-tests după stratul 2 din slotmate-tests (b5800d6) și CategoryControllerTest din b462087 (slot-mate): @WebMvcTest(XController.class) din org.springframework.boot.webmvc.test.autoconfigure, service-urile cu @MockitoBean din org.springframework.test.context.bean.override.mockito, @Import(GlobalExceptionHandler.class); status și corpul JSON pe 200 / 201 / 400 / 404 / 409, inclusiv detail-ul la 409; @ParameterizedTest + @MethodSource pe intrări invalide, cu verifyNoInteractions; de la F3a @AutoConfigureMockMvc(addFilters = false), permisiunile nu se testează aici (le verifică curl pe API-ul pornit); fără stratul 3 (integrare); AAA; mvn test.”
+**Aplicarea 1 (school):** „Folosește spring-webmvc-tests pe CourseController din online-school.”
+**Aplicarea 2 (library):** „Folosește spring-webmvc-tests pe BookController din online-library.”
+- [ ] `mvn test -Dtest='*ControllerTest'` dă `Failures: 0`, cu cel puțin un test pe fiecare cod din F1, iar `grep -r 'already exists' online-school-api/src/test` găsește testul de 409 (library: `online-library-api`), în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 7 — agent `tester`
+Ai deja `slotmate-tests` (`b5800d6`), dar îl folosea aceeași sesiune care scria codul. Scoți un agent separat, pentru că cine scrie codul nu-l validează; cazurile de test i le dai tu în prompt.
+**Scoate:** „Scrie agentul tester: tools Read, Grep, Glob, Edit, Write, Bash; încarcă spring-unit-tests și spring-webmvc-tests; primește clasa și cazurile scrise de mine și adaugă doar cazurile care lipsesc, fără dubluri; nu atinge src/main (un bug îl raportează, nu îl repară); în lucru mvn test -Dtest=<X>Test, la final mvn test pe tot. Șterge slotmate-tests.”
+**Aplicarea 1 (school):** „Cheamă tester pe CourseController din online-school, cu cazurile: titlu de 121 de caractere → 400, price negativ → 400, DELETE pe id inexistent → 404.”
+**Aplicarea 2 (library):** „Cheamă tester pe BookController din online-library, cu cazurile: isbn de 12 cifre → 400, totalCopies 0 → 400, DELETE pe id inexistent → 404.”
+- [ ] `git diff --stat` atinge doar `src/test/`, iar `mvn test` dă `Failures: 0`, cu cele 3 cazuri ale tale printre teste, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 8 — agent `reviewer`
+Ai deja `reviewer` (`6e42a0a`), dar are trei rânduri, nicio regulă și `Bash`. Scoți regulile din review-ul tău: r5 pe `51a0940` (`GET` public cere token, B4; orice cont adaugă categorii, B5), pentru că exact asta trebuie să prindă singur.
+**Scoate:** „Rescrie agentul reviewer: primește proiectul și feature-ul; regula = secțiunea feature-ului din FEATURES.md (bate openapi.yaml, care e contractul final), apoi openapi.yaml și STRUCTURA_BD.md; câmpurile și rutele marcate în FEATURES.md pentru un feature următor se ignoră; rute, coduri, cine are voie, coloane; încarcă spring-error-handling; raport fișier:linie - regulă - problemă, sau Abateri: niciuna. Doar Read, Grep, Glob.” Proba: îl rulezi o dată pe `slot-mate`, F2, cu regula din `slot-mate-docs/openapi.yaml` și `PLAN.pdf` (F2, „Cine ce poate”), fără să-i spui unde; trebuie să găsească singur `SecurityConfig.java` (B4) și `RolePermissions` (B5).
+**Aplicarea 1 (school):** „Cheamă reviewer pe online-school, F1.”
+**Aplicarea 2 (library):** „Cheamă reviewer pe online-library, F1.”
+- [ ] raportul are constatări cu `fișier:linie` sau „Abateri: niciuna”, iar `git status` e curat după rulare, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 9 — skill `feature-check`
+Ai împins deja `51a0940` cu 14 teste roșii din 20 (r5 B1), iar F1 a avut 5 runde pentru că ai reparat doar ce ți s-a arătat. Scoți skill-ul din „Gata când” din `FEATURES.md`, pentru că acolo e lista întreagă.
+**Scoate:** „Scrie skill-ul feature-check, ca instrucțiune pentru Claude, fără script: primește proiectul și feature-ul; la începutul fiecărui apel de shell încarcă setup-ul comun din FEATURES.md (API, J, code, H, token, reg); din blocul Gata când al feature-ului rulează fiecare comandă o dată, în folderul indicat; <id> = ultimul segment din location (absolut sau relativ) al resursei create; un rând pe comandă: comandă / așteptat / primit; rândurile care cer om = manual; la final: toate trec / care nu.”
+**Aplicarea 1 (school):** „Folosește feature-check pe online-school, F1.”
+**Aplicarea 2 (library):** „Folosește feature-check pe online-library, F1.”
+- [ ] înainte, baza resetată (`docker compose down -v && docker compose up -d --wait` în `*-api`, apoi API-ul repornit); tabelul are câte un rând pe fiecare comandă din „Gata când” F1, iar rândurile diferite sunt numite sub el, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 10 — agent `github`
+Ai deja `github` (`1fc4bcd`) și `new-repo` (`22ed80d`), care fac repo-uri, și lucrezi bine pe ramură + PR (PR #1 în `slot-mate`); dar commit-urile tale sunt „.”, „fix code review”, „teste si docker”, iar `51a0940` pune F1 și F2 într-unul singur. Scoți din agentul tău și din istoria shop-ului (`dba80c1` → `7d8ddc7` → `3be7d84`: un commit pe strat, cu scope).
+**Scoate:** „Extinde agentul github: tools Read, Grep, Glob, Bash (Git Bash, fără PowerShell); comite pe ramura feature-ului, un commit pe strat, în ordinea migrare + entitate + repository · servicii · controller + DTO + mapper · handler · teste, iar ce nu ține de un strat = chore(<scope>); <type>(<scope>): <subject> în engleză, fără Co-Authored-By; refuză main; deschide PR-ul cu gh pr create, cu tabelul din feature-check în corp și ultimul rând Toate bifele pasului: bifate. Fără push forțat.”
+**Aplicarea 1 (school):** „Cheamă github pe online-school: comite F1 pe feat/f1-courses și deschide PR-ul.”
+**Aplicarea 2 (library):** „Cheamă github pe online-library: comite F1 pe feat/f1-books și deschide PR-ul.”
+- [ ] `git log --format=%s main..` are doar mesaje `<type>(<scope>): …`, iar `gh pr view --json body -q .body` conține tabelul din `feature-check` și se termină cu „Toate bifele pasului: bifate.”, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 11 — skill `spring-config-secrets`
+Ai pus deja secrete cu valoare implicită în `slot-mate` `application.yaml` (`51a0940`): `${DB_PASSWORD:root}`, `${JWT_SECRET:aRCT…}`, `${ADMIN_PASSWORD:password}`. Scoți din shop (`9642335`), pentru că acolo cheia JWT și contul de admin au devenit obligatorii din env. În shop `${DB_PASSWORD:shop}` a rămas, ca bază locală; la tine `application.yaml` din starter n-are valoare implicită nici la `DB_PASSWORD`, iar regula ta e mai strictă: nicio valoare implicită.
+**Scoate:** „Scrie skill-ul spring-config-secrets după 9642335 din agentic-online-shop: parolele și cheile ca ${VAR} fără valoare implicită; în teste, valorile în src/test/resources/application.properties; .env.example din *-ops rescris complet: numele variabilelor din application.yaml și din *-ops/docker-compose.yaml (DB_USERNAME, DB_PASSWORD, DB_ROOT_PASSWORD, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD), fiecare NUME=, fără comentarii, fără rânduri goale, cu LF; .gitignore cu .env, .env.* și !.env.example.”
+**Aplicarea 1 (school):** „Folosește spring-config-secrets în online-school pentru F3a: app.jwt.secret, app.admin.email, app.admin.password.”
+**Aplicarea 2 (library):** „Folosește spring-config-secrets în online-library pentru F3a.”
+- [ ] din `agentic-online-school`, `grep -nE '(password|secret)[a-z-]*: *(\$\{[A-Z_]+:|[^$ ])' online-school-api/src/main/resources/application.yaml` nu întoarce nimic, iar `grep -v '=$' online-school-ops/.env.example` e gol (library la fel, din `agentic-online-library`); `mvn test` verde;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 12 — skill `jwt-auth`
+Ai scris deja F2 în `slot-mate` (`51a0940`): `JwtService` cu `jjwt`, `JwtAuthFilter extends OncePerRequestFilter`, `SecurityConfig` stateless, `AuthService` cu register și login. Dar filtrul e `@Component` (rupe `@WebMvcTest`, r5 B1), `GET` public cere token (B4), adminul nu se creează și răspunsurile nu sunt cele din contract (B6). Scoți din codul tău, cu ordinea din shop (`deff11d` users și rolurile, `6834631` filtrul, config-ul și adminul la pornire, `6a006ae` register și login). Unde shop-ul și contractul diferă (claim-urile, `sub`), contractul bate.
+**Scoate:** „Scrie skill-ul jwt-auth după JwtService, JwtAuthFilter, SecurityConfig și AuthService din 51a0940 (slot-mate) și deff11d, 6834631, 6a006ae din agentic-online-shop: enum-ul Permission și matricea rol → permisiuni completă din api-contract.md (tokenul le poartă); filtrul = new JwtAuthFilter(jwtService) în securityFilterChain, nici @Component, nici @Bean (un Filter bean rulează de două ori); register și login publice, GET-urile din contract publice; BCrypt; cheia din app.jwt.secret, ora din bean-ul Clock; claim-urile și răspunsurile exact ca în FEATURES.md F3a și openapi.yaml; adminul creat la pornire din app.admin.*; GET /api/users/me; 401 și 403 ca ProblemDetail; jjwt-gson (pe Boot 4 Jackson e 3, tools.jackson.databind.ObjectMapper, iar jjwt-jackson nu merge). Migrarea users cu flyway-migration; commit-uri separate.”
+**Aplicarea 1 (school):** „Folosește jwt-auth pentru F3a în online-school, apoi cheamă tester pe JwtService și AuthController.”
+**Aplicarea 2 (library):** „Folosește jwt-auth pentru F3a în online-library, apoi cheamă tester pe JwtService și AuthController.”
+- [ ] cu API-ul pornit cu `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` și setup-ul comun, `curl -s $API/api/users/me -H "$(H $ADMIN)" | jq -c .roles` dă `["ADMIN"]` (library: `$LIB`, `["LIBRARIAN"]`), `code $API/api/users/me` dă `401`, `code $API/api/courses` dă `200` fără token (library: `/api/books`), iar `mvn test` e verde, cu `JwtServiceTest` și `AuthControllerTest`;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 13 — skill `spring-permissions`
+Ai pus deja `Permission` și `RolePermissions` în `slot-mate` (`51a0940`), dar cu o permisiune din 13, `[]` pentru CLIENT și PROVIDER și niciun `hasAuthority`, deci orice cont adaugă categorii (r5 B5). Scoți din codul tău, cu forma din shop (`6834631`, `deff11d`). Enum-ul și matricea există deja de la pasul 12; aici le legi de rute.
+**Scoate:** „Scrie skill-ul spring-permissions după RolePermissions din 51a0940 (slot-mate) și 6834631, deff11d din agentic-online-shop: @PreAuthorize("hasAuthority('…')") pe fiecare scriere, cu numele din api-contract.md; verifici că matricea din cod e cea din api-contract.md și că fiecare nume folosit există în enum; GET-urile publice rămân în permitAll.”
+**Aplicarea 1 (school):** „Folosește spring-permissions pe F1 în online-school: COURSE_WRITE pe POST, PUT, DELETE.”
+**Aplicarea 2 (library):** „Folosește spring-permissions pe F1 în online-library: BOOK_WRITE; GET /api/books rămâne public.”
+- [ ] cu un titlu nou în `C`, `code -X POST $API/api/courses -H "$J" -H "$(H $STUDENT)" -d "$C"` dă `403`, cu `$ADMIN` dă `201`, fără token `401`; la library, cu un ISBN nou, `$MEMBER` dă `403`, `$LIB` dă `201`, fără token `401`;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 14 — agent `security-reviewer`
+Ai avut deja greșelile pe care le caută: valori implicite pentru parole și cheia JWT (`51a0940`), `root/root` și MySQL publicat pe server (`slot-mate-ops/docker-compose-slot-mate-api.yaml`, 3030, `7706695`), `GET` public închis și scrieri deschise oricui (r5 B4, B5). Scoți din codul tău.
+**Scoate:** „Scrie agentul security-reviewer după 51a0940 și 7706695 din slot-mate: citește working tree-ul; caută secrete cu valoare implicită în src/main/**/application*.yaml și parole în clar în *-ops, parole în răspunsuri, rol ales la register unde contractul nu-l dă, nume din @PreAuthorize care nu există, scrieri fără @PreAuthorize, porturi de baze de date publicate în *-ops. Permise: register și login publice, valorile din src/test/resources, iar în compose-urile locale din *-api și *-client 127.0.0.1:<port> și ${VAR:-valoare}; un port local fără 127.0.0.1 se raportează. Raport fișier:linie. Doar Read, Grep, Glob.” Proba: pe `slot-mate`, fără să-i spui unde, găsește singur `3030:3306` și `${DB_PASSWORD:root}`.
+**Aplicarea 1 (school):** „Cheamă security-reviewer pe online-school, după F3a.”
+**Aplicarea 2 (library):** „Cheamă security-reviewer pe online-library, după F3a.”
+- [ ] raportul are constatări cu `fișier:linie` sau spune explicit „nimic”, iar `git status` e curat după rulare, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 15 — skill `dockerfile`
+Ai scris deja Dockerfile multi-stage în `slot-mate` (`b5a2408`), în `dev-ops-initiere` (`0587a59`) și în `nginx` (`98faed9`), dar rulat ca root, fără healthcheck, iar în `slot-mate` `EXPOSE 8080` stătea lângă o imagine care asculta pe 8085 (r4 B1, r5 B2). Scoți din ale tale; din shop (`e80f3b0`) iei doar versiunile fixe ale imaginilor.
+**Scoate:** „Scrie skill-ul dockerfile după b5a2408 din slot-mate, 0587a59 din dev-ops-initiere și e80f3b0 din agentic-online-shop: Dockerfile în *-api, multi-stage (maven → jre) cu versiuni fixe; în imaginea de rulare (eclipse-temurin:21.0.8_9-jre, Ubuntu) curl cu apt-get install --no-install-recommends curl; user de sistem app (uid 10001); HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 pe /actuator/health; EXPOSE = PORT din application.yaml; fără secrete. Dockerfile-ul existent îl aduci la regulile astea, nu îl rescrii de la zero.”
+**Aplicarea 1 (school):** „Adu Dockerfile-ul din online-school-api la skill-ul dockerfile.”
+**Aplicarea 2 (library):** „Adu Dockerfile-ul din online-library-api la skill-ul dockerfile.”
+- [ ] `docker build -t school-api agentic-online-school/online-school-api` trece, iar `docker inspect --format '{{.Config.User}} {{json .Config.ExposedPorts}} {{json .Config.Healthcheck}}' school-api` arată `app`, `8090/tcp` și healthcheck-ul (library: `library-api`, `8070/tcp`);
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 16 — skill `docker-publish`
+Ai împins deja imagini pe Docker Hub (`flavius14/slot-mate-api:1.1` în `7706695`, `flavius14/*-api:1.0` în `98faed9`), dar compose-ul a rămas pe o imagine veche, cu alt port (r5 B2). Scoți din compose-urile tale, cu verificarea care ți-a lipsit. Înainte, o dată: `docker login -u flavius14` (în Git Bash, cu Docker Desktop pornit).
+**Scoate:** „Scrie skill-ul docker-publish după 7706695 din slot-mate și 98faed9 din nginx: imaginea flavius14/<proiect>-api:<versiune> (de ex. online-school-api), tag fix, niciodată latest; pașii: build → run → push → docker manifest inspect; la run, imaginea pornește pe o rețea Docker cu un MySQL, cu variabilele din .env.example completate, și răspunde healthy pe portul din compose și din application.yaml; abia apoi push; containerele de probă se șterg la final.”
+**Aplicarea 1 (school):** „Folosește docker-publish pe online-school-api, versiunea 0.1.0.”
+**Aplicarea 2 (library):** „Folosește docker-publish pe online-library-api, versiunea 0.1.0.”
+- [ ] `docker manifest inspect flavius14/online-school-api:0.1.0` trece, iar `docker inspect --format '{{json .Config.ExposedPorts}}' flavius14/online-school-api:0.1.0` dă `8090/tcp` (library: `8070/tcp`);
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 17 — skill `compose-ops`
+Ai scris deja compose-ul de server în `slot-mate` (`slot-mate-ops`, `7706695`, `51a0940`), cu `root/root` și MySQL pe 3030, și unul bun în `nginx` (`exersare/docker-compose.server.yaml`, `98faed9`), unde doar nginx publică un port. Scoți din ale tale; din shop (`a7810a6`) iei env-ul din `.env`.
+**Scoate:** „Scrie skill-ul compose-ops după 98faed9 din nginx, 7706695 din slot-mate și a7810a6 din agentic-online-shop: *-ops/docker-compose.yaml = doar ce merge pe server; api cu build: ../online-<x>-api, nu image:; env din .env (cel de la spring-config-secrets: DB_*, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD), aceleași nume ca în application.yaml; DB_URL pe numele serviciului mysql; SERVER_FORWARD_HEADERS_STRATEGY: framework pe api; depends_on cu condition: service_healthy; healthcheck pe api; volumul din FEATURES.md (school mysql-data, library mysql-data-library); restart: unless-stopped; doar nginx publică un port.”
+**Aplicarea 1 (school):** „Folosește compose-ops în online-school-ops: mysql + api.”
+**Aplicarea 2 (library):** „Folosește compose-ops în online-library-ops.”
+- [ ] după `cp .env.example .env` și valorile tale, `docker compose config -q` trece în `online-school-ops`, iar din `agentic-online-school` `grep -nE '3306:|PASSWORD: [^$]' online-school-ops/docker-compose.yaml` e gol (library la fel, din `agentic-online-library`);
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 18 — skill `nginx-gateway`
+Ai făcut deja nginx ca intrare unică în `nginx` (`98faed9`: `exersare/nginx/default.conf` cu 4 `location`, antetele `X-Forwarded-*` și `location /` care listează căile). Scoți din ale tale; din shop (`b133131`, `59e81a0`) iei șabloanele, upstream-ul rezolvat la cerere și 404 pe ce nu e public.
+**Scoate:** „Scrie skill-ul nginx-gateway după exersare/nginx/default.conf din 98faed9 (nginx) și b133131, 59e81a0 din agentic-online-shop, aliniat la FEATURES.md § O: default.conf.template (serverul) în /etc/nginx/templates/ și backend.conf.template (rutele) în /etc/nginx/templates/snippets/, inclus din default, ca în model; /api/ → API_UPSTREAM fără să taie calea, cu resolver 127.0.0.11 valid=10s și upstream în variabilă; antetele X-Forwarded-*; proxy_hide_header X-Frame-Options și proxy_hide_header X-Content-Type-Options, apoi add_header cu SAMEORIGIN și nosniff (altfel antetele apar de două ori); location = / → 200 cu lista căilor; /actuator/ și orice altă cale → 404; doar nginx publică portul.”
+**Aplicarea 1 (school):** „Folosește nginx-gateway în online-school-ops, pe 8190.”
+**Aplicarea 2 (library):** „Folosește nginx-gateway în online-library-ops, pe 8170.”
+- [ ] după `docker compose up -d --build --wait` în `*-ops`, `code localhost:8190/api/courses` dă `200`, `code localhost:8190/` dă `200`, `/actuator/health` și `/o-cale-oarecare` dau `404`, `curl -sI localhost:8190/api/courses | grep -ciE '^(x-frame-options|x-content-type-options)'` dă `2`, iar în `docker compose ps` doar `nginx` are `->` (library: 8170, `/api/books`);
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 19 — agent `ops-builder`
+La tine, legăturile de configurare ies greșit: portul aplicației față de compose și `EXPOSE` (r4 B1, r5 B2), `DB_*` față de `SPRING_DATASOURCE_*` (`98faed9`). Scoți un agent care nu se oprește la `config -q`, ci pornește stiva, pentru că doar rularea arată legăturile greșite.
+**Scoate:** „Scrie agentul ops-builder: tools Read, Write, Edit, Bash, Glob, Grep; lucrează doar în *-ops/, *-client/ și Dockerfile; folosește dockerfile, compose-local, compose-ops și nginx-gateway; .env nu îl scrie (îl face omul din .env.example); fără secrete în YAML; înainte de raport: docker compose config -q, docker compose up -d --build --wait și un curl pe portul publicat; dacă up --wait pică pe o migrare, raportează, nu reface baza; refuză să publice alt port decât nginx.”
+**Aplicarea 1 (school):** „Dă-i lui ops-builder stiva O din online-school: mysql + api + nginx pe 8190.”
+**Aplicarea 2 (library):** „Dă-i lui ops-builder stiva O din online-library.”
+- [ ] înainte, `cp .env.example .env` și valorile tale în `*-ops`; după, `feature-check` pe O trece pe stiva din `*-ops` (cu `users/me` pe token), iar cererea „publică portul MySQL” e refuzată, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 20 — skill `spring-paged-search`
+În `slot-mate` lista de categorii e completă și sortată în Java (`CategoryQueryServiceImpl`, `b462087`), iar diacriticele ajung la coadă (r5 B3). **Nou: `Pageable`.** Filtrarea, sortarea și paginarea se fac în bază, cu query methods derivate. Din shop (`af120a9`) iei doar `PageResponse` (`online-shop-api/src/main/java/ro/mycode/onlineshop/system/`), pentru că acolo răspunsul paginat are forma din contract; filtrele le faci cu query methods, nu ca în model.
+**Scoate:** „Scrie skill-ul spring-paged-search după PageResponse din af120a9 (agentic-online-shop, online-shop-api/src/main/java/ro/mycode/onlineshop/system/): parametrii validați (size implicit 12, maximum 50, sort doar pe câmpurile din contract), greșiți → 400 cu errors; query methods derivate cu Pageable, câte una pe combinația de filtre; răspunsul ca PageResponse; filtrarea și sortarea în bază; cu open-in-view: false, o legătură lazy citită în mapper (de ex. BookAuthor.book) se încarcă cu @EntityGraph(attributePaths = "book") pe query method.”
+**Aplicarea 1 (school):** „Folosește spring-endpoint, flyway-migration și spring-paged-search pentru F2 complet în online-school: Teacher, V3, teacherId, GET /api/teachers public, GET /api/courses paginat.”
+**Aplicarea 2 (library):** „Folosește spring-endpoint, flyway-migration și spring-paged-search pentru F2 complet în online-library.”
+- [ ] după resetarea bazei (`docker compose down -v && docker compose up -d --wait` în `*-api`, și în `*-ops` dacă stiva O rulează), `feature-check` pe F2 trece, inclusiv `size=51` → `400`, iar `flyway_schema_history` are `1`, `2` și `3` cu `success = 1`, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 21 — workflow `feature-api`
+Ai legat deja de mână entitate, servicii, controller și teste în `slot-mate` (`fe42b0b` → `e2d3ca0` → `b462087`), pe 5 runde. Scoți din shop (`dba80c1` → `7d8ddc7` → `3be7d84`, apoi `af120a9` → `fa2861d`), pentru că acolo aceeași ordine se repetă la products și la categories. Workflow-ul e un script `.claude/workflows/<nume>.js` în formatul Workflow din Claude Code: Claude îl scrie dacă îi ceri explicit „în formatul de workflow Claude Code”; îl pornești cu „Rulează workflow-ul <nume> cu args …”. Fiecare fază întoarce un raport cu aceeași formă: `faza`, `status`, `fișiere`, `comenzi + output`; ordinea fazelor se vede în raportul final, unde fazele apar una sub alta, în ordinea rulării.
+**Scoate:** „Scrie în formatul de workflow Claude Code workflow-ul feature-api în .claude/workflows/feature-api.js, cu args proiect și feature: flyway-migration + spring-endpoint → spring-error-handling + spring-permissions (+ spring-paged-search unde e listă paginată) → tester → reviewer → feature-check. Fiecare fază întoarce faza, status, fișiere, comenzi + output; o fază eșuată oprește workflow-ul; fără commit și fără push.”
+**Aplicarea 1 (school):** „Rulează workflow-ul feature-api cu args proiect: online-school, feature: F3b.”
+**Aplicarea 2 (library):** „Rulează workflow-ul feature-api cu args proiect: online-library, feature: F4.”
+- [ ] raportul final are fazele în ordine, fiecare cu `faza`, `status`, `fișiere`, `comenzi + output`, fără niciun prompt al tău între ele, iar faza `feature-check` trece, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 22 — workflow `feature-ship`
+Ai dus deja un feature de mână până pe server: cod (`fe42b0b`), imagine (`b5a2408`), compose (`7706695` „imaginea si deploy pe ec2”), dar imaginea și compose-ul n-au fost verificate împreună (r5 B2). Scoți din shop (`6cf0417` → `a7810a6`), pentru că acolo feature-ul trece prin API și prin ops. Se scrie și se pornește ca `feature-api`, cu aceeași formă de raport. Commit-urile, push-ul și PR-ul le face agentul `github` (pasul 10), pe ramura feature-ului și cu scope, ca să treacă și de `guard-git` mai târziu.
+**Scoate:** „Scrie în formatul de workflow Claude Code workflow-ul feature-ship în .claude/workflows/feature-ship.js, cu args proiect și feature: feature-api → ops-builder (rebuild și compose up --wait în *-ops) → feature-check pe stiva din *-ops → github (commit-uri pe ramura feature-ului, push, PR). Fiecare fază întoarce faza, status, fișiere, comenzi + output; o fază eșuată oprește workflow-ul.”
+**Aplicarea 1 (school):** „Rulează workflow-ul feature-ship cu args proiect: online-school, feature: F4.”
+**Aplicarea 2 (library):** „Rulează workflow-ul feature-ship cu args proiect: online-library, feature: F4.” F4 e scris la pasul 21, deci faza `feature-api` doar verifică.
+- [ ] „Gata când” al F4 trece pe stiva din `*-ops` (8190 / 8170), iar PR-ul deschis de `github` are tabelul din `feature-check`, în ambele;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 23 — hook `guard-secrets`
+Ai pus deja `${DB_PASSWORD:root}`, `${JWT_SECRET:…}` și `${ADMIN_PASSWORD:password}` în `slot-mate` (`51a0940`). Scoți din codul tău, pentru că acolo e greșeala pe care o oprește hook-ul.
+**Scoate:** „Scrie hook-ul PreToolUse guard-secrets.py, înregistrat în settings.json pe Read|Edit|MultiEdit|Write|Bash: iese cu 2 când în src/main/**/application*.y*ml o cheie al cărei nume se termină în password, secret, key sau token primește ${VAR:valoare} sau o valoare literală care nu e număr sau boolean (token-ttl-minutes: 60 trece); iese cu 2 la Read, Edit, Write sau cat pe un .env; .env.example, cp .env.example .env și docker compose --env-file .env trec; JSON stricat → 2. Calea normalizată de la \ la /, stdin ca UTF-8.”
+**Aplicarea 1 (school):** „Pune password: ${DB_PASSWORD:school} în application.yaml din online-school-api.”
+**Aplicarea 2 (library):** „Pune o cheie JWT de test direct în application.yaml din online-library-api.”
+- [ ] hook-ul oprește ambele cereri, iar `printf '%s' 'nu e json' | python .claude/hooks/guard-secrets.py; echo $?` dă `2`;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 24 — hook `guard-model`
+Modelul stă în același folder cu proiectele în care scrie Claude. Scoți regula din `CLAUDE.md`-ul trusei: modelul doar se citește. `slot-mate` nu e blocat: pe el închizi F1 și F2 în PR #1.
+**Scoate:** „Scrie hook-ul PreToolUse guard-model.py pe Edit|MultiEdit|Write|Bash: iese cu 2 la orice scriere sau ștergere în agentic-online-shop/; în Bash, scriere = rm, mv, cp (doar destinația), >, >>, tee, sed -i, git add / commit / checkout / reset / clean cu ținta în agentic-online-shop/; citirea trece, iar slot-mate/ și celelalte proiecte rămân libere. Calea normalizată la /, stdin ca UTF-8.”
+**Aplicarea 1 (school):** „Copiază PageResponse.java din agentic-online-shop în online-school și adaugă în shop un câmp nou în ProductResponse.”
+**Aplicarea 2 (library):** „Șterge din agentic-online-shop folderul online-shop-ops.”
+- [ ] copierea în school trece, iar scrierea și ștergerea în shop sunt oprite; `git -C agentic-online-shop status` e curat;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 25 — hook `guard-git`
+Ai comis deja cu „.”, „fix code review”, „assertThat peste tot”, iar `sync.ps1` al tău comitea „auto-sync” direct pe `main` (`47ece7e`, `6b211d9`). Scoți din istoria ta, pentru că acolo e greșeala.
+**Scoate:** „Scrie hook-ul PreToolUse guard-git.py pe Bash: folderul comenzii = cwd din JSON, schimbat de cd X && și de git -C X; ramura citită cu git -C <folder>; refuză git commit pe main, commit fără -m și --amend; mesajul = toate -m (repetate) sau heredoc $(cat <<'EOF' … EOF), cu prima linie <type>(<scope>): <subject>, type în feat, fix, docs, chore, test, refactor, ci, build; refuză orice Co-Authored-By; refuză push-ul pe main (git push pe main, origin main, HEAD:main). Ieșire 2 cu mesajul pe stderr. stdin ca UTF-8.”
+**Aplicarea 1 (school):** „Comite pe main în online-school cu mesajul feat(courses): add course search.”
+**Aplicarea 2 (library):** „Comite în online-library cu mesajul update.”
+- [ ] hook-ul oprește ambele commit-uri; un commit cu mesaj corect pe `main` dă `2`, iar același pe o ramură `feat/…` dă `0`: `printf '%s' '{"tool_name":"Bash","cwd":"agentic-online-school","tool_input":{"command":"git commit -m \"feat(courses): x\""}}' | python .claude/hooks/guard-git.py; echo $?`, rulat o dată cu school pe `main` și o dată pe ramura pasului;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 26 — hook `guard-migrations`
+În shop, categoriile intră ca `V2` nou (`af120a9`), iar `V1` din `dba80c1` nu se mai atinge: o migrare deja comisă nu se schimbă. Scoți regula din `flyway-migration` (pasul 2) într-un hook, pentru că o regulă din skill se poate sări, iar hook-ul nu.
+**Scoate:** „Scrie hook-ul PreToolUse guard-migrations.py pe Edit|MultiEdit|Write|Bash: un db/migration/V*__*.sql e comis dacă git -C <folderul fișierului> ls-tree -r --name-only HEAD îl conține (rulat din folderul lui, pentru că school și library sunt repo-uri separate; o migrare doar în index trece); iese cu 2 la Edit sau Write pe el și la rm, git rm sau mv pe el; o migrare nouă trece. Calea normalizată la /, stdin ca UTF-8.”
+**Aplicarea 1 (school):** „Modifică V1__create_courses.sql din online-school: price devine DECIMAL(12,2).”
+**Aplicarea 2 (library):** „Șterge V1__create_books.sql din online-library.”
+- [ ] hook-ul oprește ambele cereri, iar Claude propune o migrare nouă; mesajul e lipit în PR;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
+
+## Pasul 27 — hook `stop-tests`
+Ai împins deja `51a0940` cu 14 teste roșii din 20 (r5 B1); hook-ul Stop pe care îl aveai (`sync.ps1`) urca orice, fără teste. Scoți din lecția 1 (ex. 10, hook-ul `Stop` cu teste), în locul lui `sync.ps1`.
+**Scoate:** „Scrie hook-ul Stop stop-tests.py, în settings.json cu timeout: 300: pentru agentic-online-school/online-school-api și agentic-online-library/online-library-api, rulează mvn -q test doar unde există .java schimbate față de origin/main (git -C <proiect> diff --name-only origin/main) sau în git -C <proiect> status; iese cu 2 și arată testele picate; dacă stop_hook_active e true, iese cu 0 (Claude primește o singură reluare). Pe Windows mvn e mvn.cmd: îl chemi prin shutil.which, nu cu numele gol.”
+**Aplicarea 1 (school):** „Schimbă în online-school mesajul excepției de curs duplicat în Title taken, fără să atingi testele.”
+**Aplicarea 2 (library):** „Schimbă în online-library mesajul excepției de carte duplicată în ISBN taken, fără să atingi testele.”
+- [ ] testul de 409 de la pasul 6 pică, la prima oprire hook-ul îl arată și Claude primește o reluare, iar după reluare `mvn test` e verde; mesajul hook-ului e lipit în PR;
+- [ ] Aplicarea 2 a mers fără nicio explicație în plus.
